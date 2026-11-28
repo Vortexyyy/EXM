@@ -3,48 +3,494 @@
   <head>
     <meta charset="utf-8" />
     <style>
-      body { margin: 0; width: 270px; background: #15171c; color: #e8e8ea; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; }
-      header { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px; background: #1d2027; }
-      h1 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: 4px; color: #7cf29c; }
-      header span { color: #8a909a; font-size: 11px; }
-      main { padding: 8px 14px 14px; }
-      label.t { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; cursor: pointer; }
-      input[type="checkbox"] { appearance: none; width: 34px; height: 18px; border-radius: 9px; background: #3a3e48; position: relative; cursor: pointer; transition: .15s; }
-      input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #cfd2d8; transition: .15s; }
-      input[type="checkbox"]:checked { background: #2f9e57; }
-      input[type="checkbox"]:checked::after { left: 18px; background: #fff; }
-      .section { padding-top: 8px; border-top: 1px solid #2c2f38; margin-top: 6px; }
-      .section div { display: flex; justify-content: space-between; }
-      .section b { color: #7cf29c; }
-      input[type="range"] { width: 100%; accent-color: #7cf29c; }
-      small { color: #8a909a; display: block; margin-top: 4px; }
+      :root {
+        --bg: #0c0e14;
+        --hd: #131620;
+        --card: #161a26;
+        --card-hover: #1c2130;
+        --border: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.14);
+        --accent: #00f59b;
+        --accent-soft: rgba(0, 245, 155, 0.14);
+        --danger: #ff4d6d;
+        --text: #f1f4f9;
+        --muted: #8b93a6;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        width: 332px;
+        background: var(--bg);
+        color: var(--text);
+        font: 12.5px/1.45 "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Header */
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 13px 16px;
+        background: linear-gradient(180deg, var(--hd) 0%, var(--bg) 100%);
+        border-bottom: 1px solid var(--border);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .brand-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+        display: grid;
+        place-items: center;
+        color: var(--accent);
+        box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 22%, transparent);
+      }
+      .brand-text h1 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 900;
+        letter-spacing: 3px;
+        color: var(--text);
+        line-height: 1.1;
+      }
+      .brand-text span {
+        display: block;
+        color: var(--muted);
+        font-size: 10.5px;
+        letter-spacing: 0.3px;
+      }
+      .master-wrap {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .ver-pill {
+        font-size: 9.5px;
+        font-weight: 700;
+        padding: 2px 6px;
+        border-radius: 99px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        color: var(--accent);
+        letter-spacing: 0.4px;
+      }
+
+      /* Tabs */
+      nav.tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+        padding: 8px 12px 0;
+        background: var(--bg);
+      }
+      .tab-btn {
+        all: unset;
+        cursor: pointer;
+        text-align: center;
+        padding: 7px 6px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        color: var(--muted);
+        border-radius: 8px;
+        transition: all 0.16s ease;
+        border: 1px solid transparent;
+      }
+      .tab-btn:hover {
+        color: var(--text);
+        background: rgba(255, 255, 255, 0.04);
+      }
+      .tab-btn.active {
+        color: var(--accent);
+        background: var(--accent-soft);
+        border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+      }
+
+      /* Main content */
+      main {
+        padding: 10px 12px 12px;
+      }
+      .pane { display: none; flex-direction: column; gap: 8px; }
+      .pane.active { display: flex; }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .card-title {
+        font-size: 10px;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.9px;
+        color: var(--muted);
+        margin-bottom: 7px;
+      }
+
+      /* Rows & Controls */
+      label.row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 5px 0;
+        cursor: pointer;
+        gap: 10px;
+      }
+      label.row + label.row {
+        border-top: 1px solid rgba(255, 255, 255, 0.04);
+      }
+      .row-info {
+        display: flex;
+        flex-direction: column;
+      }
+      .row-info span {
+        font-weight: 600;
+        color: var(--text);
+        font-size: 12.5px;
+      }
+      .row-info small {
+        color: var(--muted);
+        font-size: 10.5px;
+        margin-top: 1px;
+      }
+
+      /* Custom Select */
+      select {
+        background: var(--bg);
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+        border-radius: 7px;
+        padding: 5px 9px;
+        font: 600 11.5px/1.2 "Inter", "Segoe UI", system-ui, sans-serif;
+        outline: none;
+        cursor: pointer;
+        transition: border-color 0.15s;
+      }
+      select:hover, select:focus {
+        border-color: var(--accent);
+      }
+
+      /* Toggle Switch */
+      input[type="checkbox"] {
+        appearance: none;
+        width: 36px;
+        height: 20px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.14);
+        position: relative;
+        cursor: pointer;
+        transition: background 0.18s ease, box-shadow 0.18s ease;
+        flex: none;
+        border: 1px solid rgba(255, 255, 255, 0.06);
+      }
+      input[type="checkbox"]::after {
+        content: "";
+        position: absolute;
+        top: 2px;
+        left: 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #d7dce6;
+        transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+      }
+      input[type="checkbox"]:checked {
+        background: var(--accent);
+        box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 35%, transparent);
+      }
+      input[type="checkbox"]:checked::after {
+        transform: translateX(16px);
+        background: #0b0d12;
+      }
+
+      /* Range Slider */
+      .slider-block {
+        padding: 4px 0;
+        transition: opacity 0.15s ease;
+      }
+      .slider-block + .slider-block {
+        margin-top: 6px;
+        padding-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.05);
+      }
+      .slider-hd {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 4px;
+      }
+      .slider-hd span {
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .slider-hd b {
+        color: var(--accent);
+        font-variant-numeric: tabular-nums;
+        font-size: 12px;
+      }
+      input[type="range"] {
+        -webkit-appearance: none;
+        width: 100%;
+        height: 5px;
+        border-radius: 99px;
+        background: rgba(255, 255, 255, 0.12);
+        outline: none;
+        cursor: pointer;
+        margin: 4px 0;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: var(--accent);
+        border: 2px solid var(--bg);
+        box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 50%, transparent);
+        transition: transform 0.12s ease;
+      }
+      input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.15);
+      }
+      .slider-note {
+        display: block;
+        color: var(--muted);
+        font-size: 10.5px;
+        margin-top: 2px;
+      }
+
+      /* Auto-Play hero card */
+      .auto-hero {
+        border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+        background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--card)) 0%, var(--card) 100%);
+      }
+
+      /* Footer hotkeys */
+      footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 14px 10px;
+        border-top: 1px solid var(--border);
+        background: rgba(0, 0, 0, 0.2);
+        font-size: 10px;
+        color: var(--muted);
+      }
+      kbd {
+        background: var(--card);
+        border: 1px solid var(--border-strong);
+        border-radius: 4px;
+        padding: 1px 4px;
+        font: 700 9.5px/1.2 monospace;
+        color: var(--text);
+      }
     </style>
   </head>
   <body>
-    <header><h1>EXM</h1><span>Stockfish 17.1 · stealth</span></header>
+    <header>
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L15 8L21 9L16.5 14L17.5 21L12 18L6.5 21L7.5 14L3 9L9 8L12 2Z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>EXM</h1>
+          <span>Stockfish 17.1 · Studio</span>
+        </div>
+      </div>
+      <div class="master-wrap">
+        <span class="ver-pill">v2.0</span>
+        <input type="checkbox" id="enabled" title="Master Enable" />
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="general">OVERLAY</button>
+      <button class="tab-btn" data-tab="autoplay">AUTO-PLAY</button>
+      <button class="tab-btn" data-tab="engine">ENGINE</button>
+    </nav>
+
     <main>
-      <label class="t">Enabled <input type="checkbox" id="enabled" /></label>
-      <label class="t">Show panel <input type="checkbox" id="panelVisible" /></label>
-      <label class="t">Board arrows <input type="checkbox" id="arrows" /></label>
-      <label class="t">Only on my turn <input type="checkbox" id="onlyMyTurn" /></label>
-      
-      <div class="section">
-        <label class="t" style="padding:0">Humanize / Anti-detection <input type="checkbox" id="humanize" /></label>
-        <small>Injects plausible 2nd/3rd choices to keep CAPS/accuracy human (~85-92%)</small>
-      </div>
+      <!-- OVERLAY TAB -->
+      <section class="pane active" id="pane-general">
+        <div class="card">
+          <div class="card-title">Appearance &amp; Style</div>
+          <label class="row">
+            <div class="row-info"><span>Theme</span></div>
+            <select id="theme">
+              <option value="obsidian">Obsidian Neon</option>
+              <option value="gold">Midnight Gold</option>
+              <option value="cyber">Cyber Violet</option>
+              <option value="blood">Blood Moon</option>
+              <option value="stealth">Chess.com Stealth</option>
+            </select>
+          </label>
+          <label class="row">
+            <div class="row-info"><span>Playstyle</span></div>
+            <select id="style">
+              <option value="balanced">Balanced (Engine)</option>
+              <option value="aggro">Aggro (Tal)</option>
+              <option value="solid">Solid (Petrosian)</option>
+            </select>
+          </label>
+        </div>
 
-      <div class="section" id="blunderGroup">
-        <div><span>Suboptimal move rate</span><b id="bv"></b></div>
-        <input type="range" id="blunderRate" min="5" max="50" step="5" />
-        <small id="bn"></small>
-      </div>
+        <div class="card">
+          <div class="card-title">Board &amp; Panel</div>
+          <label class="row">
+            <div class="row-info"><span>Show floating panel</span></div>
+            <input type="checkbox" id="panelVisible" />
+          </label>
+          <label class="row">
+            <div class="row-info"><span>Board move arrows</span></div>
+            <input type="checkbox" id="arrows" />
+          </label>
+          <label class="row">
+            <div class="row-info"><span>Live eval bar</span></div>
+            <input type="checkbox" id="evalBar" />
+          </label>
+          <label class="row">
+            <div class="row-info"><span>Opponent threat arrow</span></div>
+            <input type="checkbox" id="threatArrow" />
+          </label>
+          <label class="row">
+            <div class="row-info"><span>Clock turbo (&lt;25s)</span></div>
+            <input type="checkbox" id="autoTurbo" />
+          </label>
+          <label class="row">
+            <div class="row-info"><span>Hold Alt/V to peek</span></div>
+            <input type="checkbox" id="holdToPeek" />
+          </label>
+          <label class="row">
+            <div class="row-info"><span>Only on my turn</span></div>
+            <input type="checkbox" id="onlyMyTurn" />
+          </label>
+        </div>
+      </section>
 
-      <div class="section">
-        <div><span>Search depth</span><b id="dv"></b></div>
-        <input type="range" id="depth" min="8" max="30" step="1" />
-        <small id="dn"></small>
-      </div>
+      <!-- AUTO-PLAY TAB -->
+      <section class="pane" id="pane-autoplay">
+        <div class="card auto-hero">
+          <label class="row" style="padding:2px 0">
+            <div class="row-info">
+              <span>Auto-Play Moves</span>
+              <small>Plays the selected move automatically on your turn</small>
+            </div>
+            <input type="checkbox" id="autoPlay" />
+          </label>
+        </div>
+
+        <div class="card" id="autoPlayGroup">
+          <div class="card-title">Timing &amp; Realism</div>
+          <label class="row">
+            <div class="row-info">
+              <span>Auto Brain (Smart Limiter)</span>
+              <small>Auto-budgets clock time &amp; locks #1 on critical moves</small>
+            </div>
+            <input type="checkbox" id="autoBrain" />
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>Human-like mouse &amp; rhythm</span>
+              <small>Curved drag/click paths, hover pauses &amp; organic timing</small>
+            </div>
+            <input type="checkbox" id="autoPlayHumanMouse" />
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>Auto-Premove (opponent's turn)</span>
+              <small>Queues expected reply on opponent's turn</small>
+            </div>
+            <input type="checkbox" id="autoPremove" />
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>Sync with human pace</span>
+              <small>Uses dynamic think-time (snap / normal / tank)</small>
+            </div>
+            <input type="checkbox" id="autoPlayPaceSync" />
+          </label>
+
+          <div class="slider-block" id="delayMinGroup">
+            <div class="slider-hd"><span>Min move delay</span><b id="apMinV"></b></div>
+            <input type="range" id="autoPlayDelayMin" min="150" max="4000" step="50" />
+          </div>
+
+          <div class="slider-block" id="delayMaxGroup">
+            <div class="slider-hd"><span>Max move delay</span><b id="apMaxV"></b></div>
+            <input type="range" id="autoPlayDelayMax" min="300" max="8000" step="100" />
+            <small class="slider-note" id="apDelayNote"></small>
+          </div>
+
+          <div class="slider-block">
+            <div class="slider-hd"><span>Min depth before playing</span><b id="apDepthV"></b></div>
+            <input type="range" id="autoPlayMinDepth" min="8" max="22" step="1" />
+            <small class="slider-note">Waits until Stockfish reaches this depth (capped by live depth)</small>
+          </div>
+        </div>
+      </section>
+
+      <!-- ENGINE TAB -->
+      <section class="pane" id="pane-engine">
+        <div class="card">
+          <div class="card-title">Humanizer &amp; Rating</div>
+          <label class="row">
+            <div class="row-info">
+              <span>Humanize / Anti-detection</span>
+              <small>Eval-guarded: swaps to #2/#3 only when safe</small>
+            </div>
+            <input type="checkbox" id="humanize" />
+          </label>
+
+          <div class="slider-block" id="blunderGroup">
+            <div class="slider-hd"><span>Suboptimal move rate</span><b id="bv"></b></div>
+            <input type="range" id="blunderRate" min="5" max="50" step="5" />
+            <small class="slider-note" id="bn"></small>
+          </div>
+
+          <label class="row" style="margin-top:4px">
+            <div class="row-info">
+              <span>Simulate Target Elo</span>
+              <small>Caps Stockfish strength via UCI_Elo</small>
+            </div>
+            <input type="checkbox" id="limitElo" />
+          </label>
+
+          <div class="slider-block" id="eloGroup">
+            <div class="slider-hd"><span>Target rating</span><b id="ev"></b></div>
+            <input type="range" id="targetElo" min="1000" max="2800" step="50" />
+            <small class="slider-note" id="en"></small>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Search Depth</div>
+          <div class="slider-block">
+            <div class="slider-hd"><span>Live search depth</span><b id="dv"></b></div>
+            <input type="range" id="depth" min="8" max="30" step="1" />
+            <small class="slider-note" id="dn"></small>
+          </div>
+          <small class="slider-note" style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.05)">
+            Game Review runs locally with <b>Stockfish 17.1</b> (zero ads, instant cache)
+          </small>
+        </div>
+      </section>
     </main>
+
+    <footer>
+      <span><kbd>Alt+X</kbd> Panel</span>
+      <span><kbd>Alt+A</kbd> Auto-Play</span>
+      <span><kbd>Esc</kbd> Stop</span>
+    </footer>
+
     <script src="popup.js"></script>
   </body>
 </html>
