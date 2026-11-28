@@ -1062,6 +1062,8 @@
     autoPlayDelayMin: 500,
     autoPlayDelayMax: 1800,
     autoPlayMinDepth: 14,
+    soundFx: true,
+    miniHud: false,
     sessionStats: { wins: 0, losses: 0, draws: 0 },
   };
 
@@ -1488,6 +1490,13 @@
       .stats-d{color:var(--third)}
       .stats-rst{all:unset;cursor:pointer;font-size:9.5px;color:var(--muted);padding:1px 5px;border-radius:4px;border:1px solid var(--border)}
       .stats-rst:hover{color:var(--text);border-color:var(--accent)}
+      .wdl{display:flex;height:4px;border-radius:99px;overflow:hidden;margin-top:5px;background:rgba(255,255,255,.08);gap:1px}
+      .wdl-w{background:#eef1f6;transition:width .25s ease}
+      .wdl-d{background:#6e7688;transition:width .25s ease}
+      .wdl-b{background:#232834;transition:width .25s ease}
+      .panel.mini{width:236px}
+      .panel.mini .tabs,.panel.mini .opening,.panel.mini .pace,.panel.mini .alert,.panel.mini .stats-strip,.panel.mini .row:not(:first-child),.panel.mini .pv{display:none!important}
+      .panel.pulse{box-shadow:0 0 0 1px var(--accent),0 20px 50px color-mix(in srgb,var(--accent) 28%,transparent)}
     </style>
     <svg class="ov" viewBox="0 0 800 800"></svg>
     <div class="eb"><div class="eb-w"></div><span class="eb-txt">0.0</span></div>
@@ -1504,6 +1513,9 @@
         <button class="ic flip" title="Wrong side to move? Flip it">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
         </button>
+        <button class="ic mini-btn" title="Compact Mini HUD">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+        </button>
         <button class="ic min" title="Collapse">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
@@ -1518,6 +1530,7 @@
       <div class="opening"></div>
       <div class="bd" id="view-live">
         <div class="turn"><span class="who"></span><span class="hint">click any move to play</span></div>
+        <div class="wdl" title="Win / Draw / Loss probability"><div class="wdl-w" style="width:34%"></div><div class="wdl-d" style="width:32%"></div><div class="wdl-b" style="width:34%"></div></div>
         <div class="ap-bar">
           <span class="ap-status">Auto-playing…</span>
           <button class="ap-cancel" title="Cancel queued move (Esc)">Cancel</button>
@@ -1651,6 +1664,17 @@
     ebTxt.style.bottom = putBottom ? "2px" : "auto";
     ebTxt.style.top = putBottom ? "auto" : "2px";
     ebTxt.style.color = whiteDominates ? "#111" : "#eef1f6";
+
+    // Update WDL probability bar
+    const drawP = Math.max(0.04, 0.36 * Math.exp(-Math.pow(cpWhite / 220, 2)));
+    const wP = Math.max(0.02, Math.min(0.96, wpW * (1 - drawP * 0.5)));
+    const bP = Math.max(0.02, 1 - wP - drawP);
+    const wEl = $(".wdl-w"), dEl = $(".wdl-d"), bEl = $(".wdl-b");
+    if (wEl && dEl && bEl) {
+      wEl.style.width = (wP * 100).toFixed(1) + "%";
+      dEl.style.width = (drawP * 100).toFixed(1) + "%";
+      bEl.style.width = (bP * 100).toFixed(1) + "%";
+    }
   }
 
   function placePanel() {
@@ -1685,7 +1709,31 @@
   })();
 
   $(".min").addEventListener("click", () => panel.classList.toggle("collapsed"));
+  $(".mini-btn").addEventListener("click", () => save({ miniHud: !S.miniHud }));
   $(".close").addEventListener("click", () => save({ panelVisible: false }));
+
+  let audioCtx = null;
+  function playSoftTone(freq = 520, dur = 0.055) {
+    if (!S.soundFx) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+
+  function pulsePanel() {
+    panel.classList.add("pulse");
+    setTimeout(() => panel.classList.remove("pulse"), 320);
+  }
   $(".peek").addEventListener("click", () => save({ holdToPeek: !S.holdToPeek }));
   $(".auto-pill").addEventListener("click", () => {
     const next = !S.autoPlay;
@@ -2428,6 +2476,8 @@
       autoPlayIsPremove = false;
       autoPlayedPlacement = expectedPlacement;
       updateAutoPlayBar();
+      playSoftTone(540, 0.05);
+      pulsePanel();
       executeUciMove(moveToPlay);
     }, delayMs);
 
@@ -3288,6 +3338,8 @@
     applyTheme();
     renderSessionStats();
     panel.classList.toggle("hidden", !S.enabled || !S.panelVisible || bossHidden);
+    panel.classList.toggle("mini", !!S.miniHud);
+    $(".mini-btn")?.classList.toggle("on", !!S.miniHud);
     $(".auto-pill")?.classList.toggle("on", !!S.autoPlay && !bossHidden);
     if (!S.autoPlay || !S.enabled || bossHidden) cancelAutoPlay();
     placePanel();

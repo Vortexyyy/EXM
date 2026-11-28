@@ -307,7 +307,8 @@
         </div>
       </div>
       <div class="master-wrap">
-        <span class="ver-pill">v2.2</span>
+        <button id="popoutBtn" title="Open in separate window (hidden when sharing only the game tab)" style="all:unset;cursor:pointer;font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--text)">Pop-out</button>
+        <span class="ver-pill">v2.3</span>
         <input type="checkbox" id="enabled" title="Master Enable" />
       </div>
     </header>
@@ -321,6 +322,22 @@
     <main>
       <!-- OVERLAY TAB -->
       <section class="pane active" id="pane-general">
+        <div class="card">
+          <div class="card-title">Config Profile</div>
+          <label class="row">
+            <div class="row-info">
+              <span>Preset</span>
+              <small>One-click tuning or your Master Configs</small>
+            </div>
+            <select id="profilePreset">
+              <option value="master">Master Configs</option>
+              <option value="bullet">Bullet Demon</option>
+              <option value="rapid">Rapid Human</option>
+              <option value="stealth">Stealth Grinder</option>
+            </select>
+          </label>
+        </div>
+
         <div class="card">
           <div class="card-title">Appearance &amp; Style</div>
           <label class="row">
@@ -388,6 +405,10 @@
           <label class="row">
             <div class="row-info"><span>Only on my turn</span></div>
             <input type="checkbox" id="onlyMyTurn" />
+          </label>
+          <label class="row">
+            <div class="row-info"><span>Subtle sound FX</span></div>
+            <input type="checkbox" id="soundFx" />
           </label>
         </div>
       </section>
