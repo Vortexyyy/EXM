@@ -13,6 +13,7 @@ const DEFAULTS = {
   reviewDepth: 12,
   theme: "obsidian",
   style: "balanced",
+  openingTrap: "none",
   limitElo: false,
   targetElo: 1800,
   autoPlay: false,
@@ -150,6 +151,10 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   const styleSel = document.getElementById("style");
   styleSel.value = s.style || "balanced";
   styleSel.addEventListener("change", () => chrome.storage.local.set({ style: styleSel.value }));
+
+  const trapSel = document.getElementById("openingTrap");
+  trapSel.value = s.openingTrap || "none";
+  trapSel.addEventListener("change", () => chrome.storage.local.set({ openingTrap: trapSel.value }));
 
   const syncDimStates = () => {
     const hum = document.getElementById("humanize").checked;

@@ -1,14 +1,14 @@
 {
   "manifest_version": 3,
   "name": "EXM",
-  "version": "2.0.0",
-  "description": "Premium Stockfish 17.1 chess overlay, humanized auto-play, tactical motifs & instant game review for chess.com.",
+  "version": "2.1.0",
+  "description": "Premium Stockfish 17.1 chess overlay, Auto Brain auto-play, premoves, opening traps, session stats & review for chess.com and lichess.org.",
   "permissions": ["offscreen", "storage"],
   "host_permissions": ["https://www.chessigma.com/*"],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
-      "matches": ["https://www.chess.com/*"],
+      "matches": ["https://www.chess.com/*", "https://lichess.org/*"],
       "js": ["content.js"],
       "run_at": "document_idle"
     }
