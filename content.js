@@ -1054,6 +1054,7 @@
     targetElo: 1800,
     autoPlay: false,
     autoBrain: true,
+    timeFix: true,
     autoPlayHumanMouse: true,
     autoPremove: false,
     autoQueue: false,
@@ -1910,14 +1911,18 @@
 
   // ---------- clock reader, eval-gap guarded humanizer, playstyle & pace ----------
 
+  function parseClockText(txt, el) {
+    const m = txt.match(/(?:(\d+):)?(\d{1,2}):(\d{2}(?:\.\d+)?)/);
+    if (m) return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
+    const sub = txt.match(/^(\d{1,2}\.\d+)$/);
+    if (sub && (!el || el.closest?.('[class*="clock"]') || el.tagName === "WC-CLOCK")) return parseFloat(sub[1]);
+    return null;
+  }
+
   function readMyClockSeconds() {
     if (IS_LICHESS) {
       const el = document.querySelector(".rclock-bottom .time");
-      if (!el) return null;
-      const txt = (el.textContent || "").trim();
-      const m = txt.match(/(?:(\d+):)?(\d{1,2}):(\d{2}(?:\.\d+)?)/);
-      if (m) return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
-      return null;
+      return el ? parseClockText((el.textContent || "").trim(), el) : null;
     }
     const cands = [...document.querySelectorAll('wc-clock, .clock-component, [data-cy="clock-time"], [class*="clock-time"]')];
     let bestTop = -1;
@@ -1925,16 +1930,28 @@
     for (const el of cands) {
       const r = el.getBoundingClientRect();
       if (r.width < 10 || r.height < 10) continue;
-      const txt = (el.textContent || "").trim();
-      let secs = null;
-      const m = txt.match(/(?:(\d+):)?(\d{1,2}):(\d{2}(?:\.\d+)?)/);
-      if (m) {
-        secs = (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
-      } else {
-        const sub = txt.match(/^(\d{1,2}\.\d+)$/);
-        if (sub && (el.closest?.('[class*="clock"]') || el.tagName === "WC-CLOCK")) secs = parseFloat(sub[1]);
-      }
+      const secs = parseClockText((el.textContent || "").trim(), el);
       if (secs != null && r.top > bestTop) {
+        bestTop = r.top;
+        bestSec = secs;
+      }
+    }
+    return bestSec;
+  }
+
+  function readOpponentClockSeconds() {
+    if (IS_LICHESS) {
+      const el = document.querySelector(".rclock-top .time");
+      return el ? parseClockText((el.textContent || "").trim(), el) : null;
+    }
+    const cands = [...document.querySelectorAll('wc-clock, .clock-component, [data-cy="clock-time"], [class*="clock-time"]')];
+    let bestTop = Infinity;
+    let bestSec = null;
+    for (const el of cands) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 10 || r.height < 10) continue;
+      const secs = parseClockText((el.textContent || "").trim(), el);
+      if (secs != null && r.top < bestTop) {
         bestTop = r.top;
         bestSec = secs;
       }
@@ -2271,12 +2288,29 @@
     if (gap <= 30 && pieceCount >= 12) {
       const lo = Math.max(1.1, Math.min(hardCap * 0.65, baseBudget * 1.05));
       const hiSec = Math.max(lo + 0.9, Math.min(hardCap, baseBudget * 1.9));
-      return { min: +lo.toFixed(1), max: +hiSec.toFixed(1), label: "🧠 deep think" };
+      return applyTimeFix({ min: +lo.toFixed(1), max: +hiSec.toFixed(1), label: "🧠 deep think" }, myClock);
     }
 
     const lo = Math.max(0.6, Math.min(hardCap * 0.55, baseBudget * 0.65));
     const hiSec = Math.max(lo + 0.6, Math.min(hardCap, baseBudget * 1.25));
-    return { min: +lo.toFixed(1), max: +hiSec.toFixed(1), label: "🧠 cruise" };
+    return applyTimeFix({ min: +lo.toFixed(1), max: +hiSec.toFixed(1), label: "🧠 cruise" }, myClock);
+  }
+
+  function applyTimeFix(plan, myClock) {
+    if (!S.timeFix || myClock == null || myClock < 25) return plan;
+    const oppClock = readOpponentClockSeconds();
+    if (oppClock == null) return plan;
+    const lead = myClock - oppClock;
+    if (lead <= 8) return plan;
+    // Burn a natural slice of our excess clock lead, never dropping below oppClock + 3s or 18s
+    const safeBurnCap = Math.max(0, Math.min(lead - 3, myClock - 18));
+    const extra = Math.min(7.5, safeBurnCap, lead * 0.22);
+    if (extra < 0.6) return plan;
+    return {
+      min: +(plan.min + extra * 0.55).toFixed(1),
+      max: +(plan.max + extra).toFixed(1),
+      label: "⏱ time fix",
+    };
   }
 
   function computeAutoPlayDelayMs(isPremove = false) {
