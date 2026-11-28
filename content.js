@@ -1759,35 +1759,50 @@
   }
 
   function findNewGameButton() {
+    const isVisible = (el) => el && !el.disabled && (el.offsetParent !== null || el.getClientRects().length > 0);
     if (IS_LICHESS) {
-      return (
-        document.querySelector(".follow-up a.button, .follow-up button.button, .rcontrols a.rematch, .rcontrols button.rematch") ||
-        [...document.querySelectorAll(".rcontrols a, .rcontrols button, .follow-up a, .follow-up button")].find((el) =>
-          /new opponent|rematch|play again/i.test(el.textContent || "")
-        )
+      const direct = document.querySelector(".follow-up a.button, .follow-up button.button, .rcontrols a.rematch, .rcontrols button.rematch");
+      if (isVisible(direct)) return direct;
+      return [...document.querySelectorAll(".rcontrols a, .rcontrols button, .follow-up a, .follow-up button")].find(
+        (el) => isVisible(el) && /new opponent|rematch|play again/i.test(el.textContent || "")
       );
     }
-    return (
-      document.querySelector(
-        '[data-cy="game-over-modal-new-game-button"], [data-cy="new-game-index-play"], .game-over-modal-buttons button, .game-over-buttons-component button'
-      ) ||
-      [
-        ...document.querySelectorAll(
-          ".game-over-modal-content button, .board-modal-container-container button, .game-over-modal-container button, .live-game-buttons-component button"
-        ),
-      ].find((el) => /new \d+|new game|play again|rematch/i.test((el.textContent || "") + " " + (el.getAttribute("aria-label") || "")))
-    );
+    const selectors = [
+      '[data-cy="game-over-modal-new-game-button"]',
+      '[data-cy="new-game-index-play"]',
+      ".game-over-modal-buttons button",
+      ".game-over-buttons-component button",
+    ];
+    for (const sel of selectors) {
+      const el = document.querySelector(sel);
+      if (isVisible(el)) return el;
+    }
+    return [...document.querySelectorAll("button, a")].find((el) => {
+      if (!isVisible(el)) return false;
+      const txt = ((el.innerText || el.textContent || "") + " " + (el.getAttribute("aria-label") || "")).trim();
+      return /^(new\s*\d+\s*min|new game|play again|rematch)$/i.test(txt) || /\bnew\s+\d+\s*min\b/i.test(txt);
+    });
   }
 
-  function scheduleAutoQueue(retries = 6) {
+  function clickElement(el) {
+    if (!el) return;
+    try {
+      el.focus?.();
+      el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, view: window }));
+      el.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window }));
+      el.click();
+    } catch {}
+  }
+
+  function scheduleAutoQueue(retries = 8) {
     if (!S.enabled || !S.autoPlay || !S.autoQueue || bossHidden || autoQueueTimer) return;
-    const delayMs = 1800 + Math.floor(Math.random() * 1400);
+    const delayMs = 1600 + Math.floor(Math.random() * 1200);
     autoQueueTimer = setTimeout(() => {
       autoQueueTimer = null;
       if (!S.enabled || !S.autoPlay || !S.autoQueue || bossHidden) return;
       const btn = findNewGameButton();
       if (btn) {
-        btn.click();
+        clickElement(btn);
       } else if (retries > 0) {
         scheduleAutoQueue(retries - 1);
       }
