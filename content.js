@@ -1189,6 +1189,13 @@
   const turnCache = new Map();
 
   const IS_LICHESS = location.hostname.includes("lichess.org");
+  const isPuzzlePage = () => /\/(puzzles|training|storm|streak)\b/i.test(location.pathname);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") {
+      cancelAutoPlay();
+    }
+  });
 
   // ---------- board reading (chess.com + lichess.org) ----------
 
@@ -2237,7 +2244,8 @@
     if (!promo) return;
     const cls = (side === "b" ? "b" : "w") + promo.toLowerCase();
     const roleMap = { q: "queen", r: "rook", b: "bishop", n: "knight" };
-    setTimeout(() => {
+    let tries = 0;
+    const poll = () => {
       let promoEl = null;
       if (IS_LICHESS) {
         const role = roleMap[promo.toLowerCase()] || "queen";
@@ -2251,8 +2259,11 @@
       if (promoEl) {
         const pr = promoEl.getBoundingClientRect();
         dispatchBoardClick(pr.left + pr.width / 2, pr.top + pr.height / 2);
+      } else if (++tries < 14) {
+        setTimeout(poll, 30);
       }
-    }, 115 + Math.floor(Math.random() * 60));
+    };
+    setTimeout(poll, 25);
   }
 
   function executeUciMove(uci) {
@@ -2451,6 +2462,7 @@
 
   function maybeScheduleAutoPlay(lines, depth, done) {
     if (!S.enabled || !S.autoPlay || !ctx || !board || activeTab !== "live" || activeReview?.running) return;
+    if (document.visibilityState !== "visible") return;
     if (!lines || !lines.length) return;
     const mine = ctx.flipped ? "b" : "w";
     const placement = ctx.fen.split(" ")[0];
@@ -2738,9 +2750,14 @@
 
     let defs = GLOW_DEF, body = "";
     if (S.threatArrow && lines[sel.idx]?.pv?.[1]) {
-      const th = buildArrow("m-th", lines[sel.idx].pv[1], t.threat, 7, 0.78, 4.4, ctx.flipped, true);
+      const oppReply = lines[sel.idx].pv[1];
+      const th = buildArrow("m-th", oppReply, t.threat, 7, 0.78, 4.4, ctx.flipped, true);
       defs += th.def;
       body += th.body;
+      if (oppReply.length >= 4) {
+        const [tx, ty] = center(oppReply.slice(2, 4), ctx.flipped);
+        body += `<rect x="${tx - 46}" y="${ty - 46}" width="92" height="92" rx="10" fill="${t.threat}" fill-opacity="0.14" stroke="${t.threat}" stroke-width="2.5" stroke-dasharray="10 6" opacity="0.85"/>`;
+      }
     }
 
     lines.slice(0, 3).reverse().forEach((l, ri) => {
@@ -3053,7 +3070,8 @@
       renderLines(msg.lines);
       maybeScheduleAutoPlay(msg.lines, msg.depth, !!msg.done);
       if (activeTab === "live") {
-        setStatus(msg.done ? `depth ${msg.depth} ✓` : `thinking… d${msg.depth}`, msg.done ? "done" : "think");
+        const pfx = isPuzzlePage() ? "🧩 " : "";
+        setStatus(msg.done ? `${pfx}depth ${msg.depth} ✓` : `${pfx}thinking… d${msg.depth}`, msg.done ? "done" : "think");
       }
     } else if (msg.type === "exm-review-progress" && activeReview && msg.id === activeReview.id) {
       activeReview.posResults[msg.index] = msg.lines || [];
