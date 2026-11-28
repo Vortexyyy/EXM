@@ -27,6 +27,52 @@ const DEFAULTS = {
   autoPlayDelayMin: 500,
   autoPlayDelayMax: 1800,
   autoPlayMinDepth: 14,
+  soundFx: true,
+  profilePreset: "master",
+};
+
+const PRESETS = {
+  master: {
+    depth: 20,
+    humanize: true,
+    blunderRate: 20,
+    autoBrain: true,
+    timeFix: true,
+    autoPlayHumanMouse: true,
+    autoPlayPaceSync: true,
+    autoTurbo: true,
+    limitElo: false,
+  },
+  bullet: {
+    depth: 14,
+    humanize: false,
+    autoBrain: true,
+    timeFix: false,
+    autoPlayHumanMouse: true,
+    autoPremove: true,
+    autoPlayMinDepth: 10,
+    autoTurbo: true,
+  },
+  rapid: {
+    depth: 20,
+    humanize: true,
+    blunderRate: 20,
+    autoBrain: true,
+    timeFix: true,
+    autoPlayHumanMouse: true,
+    autoPlayPaceSync: true,
+    autoPlayMinDepth: 14,
+  },
+  stealth: {
+    depth: 18,
+    humanize: true,
+    blunderRate: 25,
+    autoBrain: true,
+    timeFix: true,
+    autoPlayHumanMouse: true,
+    holdToPeek: true,
+    theme: "stealth",
+  },
 };
 
 const POPUP_THEMES = {
@@ -95,6 +141,7 @@ const toggles = [
   "autoPremove",
   "autoQueue",
   "autoPlayPaceSync",
+  "soundFx",
 ];
 
 function applyPopupTheme(key) {
@@ -145,6 +192,19 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 });
 
 chrome.storage.local.get(DEFAULTS).then((s) => {
+  document.getElementById("popoutBtn")?.addEventListener("click", () => {
+    chrome.windows.create({ url: chrome.runtime.getURL("popup.html"), type: "popup", width: 350, height: 640 });
+  });
+
+  const presetSel = document.getElementById("profilePreset");
+  presetSel.value = s.profilePreset || "master";
+  presetSel.addEventListener("change", () => {
+    const p = PRESETS[presetSel.value];
+    if (p) {
+      chrome.storage.local.set({ ...p, profilePreset: presetSel.value }).then(() => location.reload());
+    }
+  });
+
   const themeSel = document.getElementById("theme");
   themeSel.value = s.theme || "obsidian";
   applyPopupTheme(themeSel.value);
