@@ -691,6 +691,74 @@
     return OPENING_BY_PLACEMENT.get(placement) || null;
   }
 
+  // Opening Repertoire / Trap Mode book: maps trapKey -> Map<placement, { uci, label }>
+  const TRAP_SEQUENCES = {
+    vienna: {
+      side: "w",
+      label: "Vienna Gambit",
+      lines: [
+        "e2e4 e7e5 b1c3 g8f6 f2f4 d7d5 f4e5 f6e4",
+        "e2e4 e7e5 b1c3 b8c6 f1c4 g8f6 d2d3",
+        "e2e4 e7e5 b1c3 f8c5 f2f4",
+      ],
+    },
+    evans: {
+      side: "w",
+      label: "Evans Gambit",
+      lines: ["e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4 c5b4 c2c3 b4a5 d2d4"],
+    },
+    fried_liver: {
+      side: "w",
+      label: "Fried Liver",
+      lines: ["e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 d7d5 e4d5 f6d5 g5f7 e8f7 d1f3"],
+    },
+    london: {
+      side: "w",
+      label: "London System",
+      lines: [
+        "d2d4 d7d5 c1f4 g8f6 e2e3 e7e6 g1f3 c7c5 c2c3",
+        "d2d4 g8f6 c1f4 d7d5 e2e3 c7c5 c2c3",
+      ],
+    },
+    stafford: {
+      side: "b",
+      label: "Stafford Gambit",
+      lines: ["e2e4 e7e5 g1f3 g8f6 f3e5 b8c6 e5c6 d7c6 d2d3 f8c5"],
+    },
+    englund: {
+      side: "b",
+      label: "Englund Gambit",
+      lines: ["d2d4 e7e5 d4e5 b8c6 g1f3 d8e7 c1f4 e7b4"],
+    },
+  };
+
+  const TRAP_BOOK = new Map();
+  (function buildTrapBook() {
+    for (const [key, cfg] of Object.entries(TRAP_SEQUENCES)) {
+      const m = new Map();
+      for (const seq of cfg.lines) {
+        let st = startState();
+        for (const uci of seq.split(" ")) {
+          const mv = genLegalMoves(st).find((x) => x.uci === uci);
+          if (!mv) break;
+          if (st.turn === cfg.side) {
+            const pl = placementOf(st.grid);
+            if (!m.has(pl)) m.set(pl, { uci, label: cfg.label });
+          }
+          st = applyMoveToState(st, mv);
+        }
+      }
+      TRAP_BOOK.set(key, { side: cfg.side, label: cfg.label, map: m });
+    }
+  })();
+
+  function getTrapMove(trapKey, placement, turn) {
+    if (!trapKey || trapKey === "none") return null;
+    const entry = TRAP_BOOK.get(trapKey);
+    if (!entry || entry.side !== turn) return null;
+    return entry.map.get(placement) || null;
+  }
+
   function buildArrowMarkup(id, uci, color, width, alpha, headSize, flipped, dashed = false) {
     if (!uci || uci.length < 4) return { def: "", body: "" };
     const f1 = uci.charCodeAt(0) - 97, r1 = +uci[1] - 1;
@@ -964,6 +1032,7 @@
     theme: "obsidian",
     autoTurbo: true,
     style: "balanced",
+    openingTrap: "none",
     limitElo: false,
     targetElo: 1800,
     autoPlay: false,
@@ -974,6 +1043,7 @@
     autoPlayDelayMin: 500,
     autoPlayDelayMax: 1800,
     autoPlayMinDepth: 14,
+    sessionStats: { wins: 0, losses: 0, draws: 0 },
   };
 
   const THEMES = {
@@ -1092,9 +1162,24 @@
 
   const turnCache = new Map();
 
-  // ---------- board reading ----------
+  const IS_LICHESS = location.hostname.includes("lichess.org");
+
+  // ---------- board reading (chess.com + lichess.org) ----------
+
+  function isBoardFlipped(b) {
+    if (!b) return false;
+    if (IS_LICHESS || b.tagName === "CG-BOARD") {
+      return !!b.closest?.(".cg-wrap")?.classList.contains("orientation-black");
+    }
+    return b.classList.contains("flipped");
+  }
 
   function findBoard() {
+    if (IS_LICHESS) {
+      const cands = [...document.querySelectorAll("cg-board")].filter((b) => b.querySelector("piece"));
+      if (!cands.length) return null;
+      return cands.reduce((a, b) => (b.getBoundingClientRect().width > a.getBoundingClientRect().width ? b : a));
+    }
     const cands = [...document.querySelectorAll("wc-chess-board, chess-board")].filter((b) => b.querySelector(".piece"));
     if (!cands.length) return null;
     return cands.reduce((a, b) => (b.getBoundingClientRect().width > a.getBoundingClientRect().width ? b : a));
@@ -1105,18 +1190,54 @@
     return m ? { f: +m[1] - 1, r: +m[2] - 1 } : null;
   };
 
+  function lichessSquareOf(el, boardRect, flipped) {
+    const er = el.getBoundingClientRect();
+    if (boardRect.width < 20 || boardRect.height < 20) return null;
+    const sqW = boardRect.width / 8;
+    const sqH = boardRect.height / 8;
+    const col = Math.round((er.left - boardRect.left) / sqW);
+    const row = Math.round((er.top - boardRect.top) / sqH);
+    if (col < 0 || col > 7 || row < 0 || row > 7) return null;
+    return {
+      f: flipped ? 7 - col : col,
+      r: flipped ? row : 7 - row,
+    };
+  }
+
   function readGrid(b) {
     const grid = Array.from({ length: 8 }, () => Array(8).fill(null));
     let wk = 0, bk = 0;
-    for (const el of b.querySelectorAll(".piece")) {
-      const p = typeof el.className === "string" && el.className.match(/\b([wb])([pnbrqk])\b/);
-      const sq = squareOf(el);
-      if (!p || !sq) continue;
-      const pc = p[1] === "w" ? p[2].toUpperCase() : p[2];
-      grid[sq.r][sq.f] = pc;
-      if (pc === "K") wk++;
-      if (pc === "k") bk++;
+
+    if (IS_LICHESS || b.tagName === "CG-BOARD") {
+      const br = b.getBoundingClientRect();
+      const flipped = isBoardFlipped(b);
+      const roleMap = { pawn: "p", knight: "n", bishop: "b", rook: "r", queen: "q", king: "k" };
+      for (const el of b.querySelectorAll("piece")) {
+        const cls = el.className || "";
+        if (cls.includes("ghost")) continue;
+        const isW = cls.includes("white");
+        const isB = cls.includes("black");
+        const rm = cls.match(/\b(pawn|knight|bishop|rook|queen|king)\b/);
+        if ((!isW && !isB) || !rm) continue;
+        const sq = lichessSquareOf(el, br, flipped);
+        if (!sq) continue;
+        const pc = isW ? roleMap[rm[1]].toUpperCase() : roleMap[rm[1]];
+        grid[sq.r][sq.f] = pc;
+        if (pc === "K") wk++;
+        if (pc === "k") bk++;
+      }
+    } else {
+      for (const el of b.querySelectorAll(".piece")) {
+        const p = typeof el.className === "string" && el.className.match(/\b([wb])([pnbrqk])\b/);
+        const sq = squareOf(el);
+        if (!p || !sq) continue;
+        const pc = p[1] === "w" ? p[2].toUpperCase() : p[2];
+        grid[sq.r][sq.f] = pc;
+        if (pc === "K") wk++;
+        if (pc === "k") bk++;
+      }
     }
+
     if (wk !== 1 || bk !== 1) return null;
     for (let f = 0; f < 8; f++) {
       if ((grid[0][f] || "").toLowerCase() === "p" || (grid[7][f] || "").toLowerCase() === "p") return null;
@@ -1125,7 +1246,14 @@
   }
 
   function highlightInfo(b, g) {
-    const hl = [...b.querySelectorAll(".highlight")].map(squareOf).filter(Boolean);
+    let hl = [];
+    if (IS_LICHESS || b.tagName === "CG-BOARD") {
+      const br = b.getBoundingClientRect();
+      const flipped = isBoardFlipped(b);
+      hl = [...b.querySelectorAll("square.last-move")].map((el) => lichessSquareOf(el, br, flipped)).filter(Boolean);
+    } else {
+      hl = [...b.querySelectorAll(".highlight")].map(squareOf).filter(Boolean);
+    }
     if (hl.length !== 2) return null;
     for (const s of hl) {
       const pc = g[s.r][s.f];
@@ -1331,6 +1459,14 @@
       .rev-row:hover{border-color:rgba(255,255,255,.14)}
       .rev-row.cur{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card))}
       .rev-sym{font-weight:800;font-size:10.5px;padding:1.5px 5px;border-radius:4px;color:#0b0e13;text-align:center}
+      .stats-strip{display:flex;align-items:center;justify-content:space-between;padding:5px 11px;font-size:10.5px;
+        background:rgba(0,0,0,.22);border-top:1px solid var(--border);color:var(--muted)}
+      .stats-vals{display:flex;gap:8px;font-variant-numeric:tabular-nums;font-weight:700}
+      .stats-w{color:var(--accent)}
+      .stats-l{color:var(--threat)}
+      .stats-d{color:var(--third)}
+      .stats-rst{all:unset;cursor:pointer;font-size:9.5px;color:var(--muted);padding:1px 5px;border-radius:4px;border:1px solid var(--border)}
+      .stats-rst:hover{color:var(--text);border-color:var(--accent)}
     </style>
     <svg class="ov" viewBox="0 0 800 800"></svg>
     <div class="eb"><div class="eb-w"></div><span class="eb-txt">0.0</span></div>
@@ -1388,6 +1524,15 @@
           <div class="prog-bar"><div class="prog-fill"></div></div>
         </div>
         <div class="rev-body"><div class="empty">Click "Review This Game" for an instant, ad-free Stockfish 17.1 review right inside EXM.</div></div>
+      </div>
+      <div class="stats-strip">
+        <div class="stats-vals">
+          <span class="stats-w">W 0</span>
+          <span class="stats-l">L 0</span>
+          <span class="stats-d">D 0</span>
+          <span class="stats-pct">0%</span>
+        </div>
+        <button class="stats-rst" title="Reset session stats">Reset</button>
       </div>
     </div>`;
 
@@ -1527,6 +1672,68 @@
     save({ autoPlay: next });
   });
   $(".ap-cancel").addEventListener("click", () => cancelAutoPlay());
+  $(".stats-rst").addEventListener("click", () => {
+    save({ sessionStats: { wins: 0, losses: 0, draws: 0 } });
+  });
+
+  let recordedResultKey = "";
+
+  function renderSessionStats() {
+    const st = S.sessionStats || { wins: 0, losses: 0, draws: 0 };
+    const total = (st.wins || 0) + (st.losses || 0) + (st.draws || 0);
+    const pct = total ? Math.round(((st.wins + st.draws * 0.5) / total) * 100) : 0;
+    const wEl = $(".stats-w"), lEl = $(".stats-l"), dEl = $(".stats-d"), pEl = $(".stats-pct");
+    if (wEl) wEl.textContent = `W ${st.wins || 0}`;
+    if (lEl) lEl.textContent = `L ${st.losses || 0}`;
+    if (dEl) dEl.textContent = `D ${st.draws || 0}`;
+    if (pEl) pEl.textContent = `${pct}%`;
+  }
+
+  function recordGameResult(outcome, key) {
+    if (!outcome || recordedResultKey === key) return;
+    recordedResultKey = key;
+    const cur = { wins: 0, losses: 0, draws: 0, ...(S.sessionStats || {}) };
+    if (outcome === "win") cur.wins++;
+    else if (outcome === "loss") cur.losses++;
+    else if (outcome === "draw") cur.draws++;
+    save({ sessionStats: cur });
+  }
+
+  function checkAndRecordGameResult(placement, flipped) {
+    if (placement === START_PLACEMENT) {
+      recordedResultKey = "";
+      return;
+    }
+    const mine = flipped ? "b" : "w";
+    const last = liveHistory[liveHistory.length - 1];
+    if (last && last.placementAfter === placement) {
+      if (last.isCheckmate) {
+        recordGameResult(last.turn === mine ? "win" : "loss", `mate:${placement}`);
+        return;
+      }
+      if (last.isStalemate) {
+        recordGameResult("draw", `stale:${placement}`);
+        return;
+      }
+    }
+    if (IS_LICHESS) {
+      const statusEl = document.querySelector(".rcontrols .status");
+      const txt = (statusEl?.textContent || "").toLowerCase();
+      if (txt.includes("white is victorious")) recordGameResult(mine === "w" ? "win" : "loss", `li:${placement}:${txt}`);
+      else if (txt.includes("black is victorious")) recordGameResult(mine === "b" ? "win" : "loss", `li:${placement}:${txt}`);
+      else if (txt.includes("draw") || txt.includes("stalemate")) recordGameResult("draw", `li:${placement}:${txt}`);
+    } else {
+      const modal = document.querySelector(".game-over-modal-content, .board-modal-container-container");
+      const txt = (modal?.textContent || "").toLowerCase();
+      if (txt.includes("you won") || (mine === "w" && txt.includes("white won")) || (mine === "b" && txt.includes("black won"))) {
+        recordGameResult("win", `cc:${placement}:win`);
+      } else if (txt.includes("you lost") || (mine === "w" && txt.includes("black won")) || (mine === "b" && txt.includes("white won"))) {
+        recordGameResult("loss", `cc:${placement}:loss`);
+      } else if (txt.includes("draw")) {
+        recordGameResult("draw", `cc:${placement}:draw`);
+      }
+    }
+  }
   $(".theme-btn").addEventListener("click", () => {
     const idx = THEME_KEYS.indexOf(S.theme);
     const next = THEME_KEYS[(idx + 1) % THEME_KEYS.length];
@@ -1634,6 +1841,14 @@
   // ---------- clock reader, eval-gap guarded humanizer, playstyle & pace ----------
 
   function readMyClockSeconds() {
+    if (IS_LICHESS) {
+      const el = document.querySelector(".rclock-bottom .time");
+      if (!el) return null;
+      const txt = (el.textContent || "").trim();
+      const m = txt.match(/(?:(\d+):)?(\d{1,2}):(\d{2}(?:\.\d+)?)/);
+      if (m) return (+(m[1] || 0)) * 3600 + (+m[2]) * 60 + parseFloat(m[3]);
+      return null;
+    }
     const cands = [...document.querySelectorAll('wc-clock, .clock-component, [data-cy="clock-time"], [class*="clock-time"]')];
     let bestTop = -1;
     let bestSec = null;
@@ -1821,11 +2036,18 @@
   function handlePromotionClick(promo, side) {
     if (!promo) return;
     const cls = (side === "b" ? "b" : "w") + promo.toLowerCase();
+    const roleMap = { q: "queen", r: "rook", b: "bishop", n: "knight" };
     setTimeout(() => {
-      const promoEl =
-        document.querySelector(`.promotion-piece.${cls}`) ||
-        board?.querySelector(`.promotion-piece.${cls}`) ||
-        document.querySelector(`[class*="promotion-piece"][class*="${cls}"]`);
+      let promoEl = null;
+      if (IS_LICHESS) {
+        const role = roleMap[promo.toLowerCase()] || "queen";
+        promoEl = document.querySelector(`#promotion-choice piece.${role}`);
+      } else {
+        promoEl =
+          document.querySelector(`.promotion-piece.${cls}`) ||
+          board?.querySelector(`.promotion-piece.${cls}`) ||
+          document.querySelector(`[class*="promotion-piece"][class*="${cls}"]`);
+      }
       if (promoEl) {
         const pr = promoEl.getBoundingClientRect();
         dispatchBoardClick(pr.left + pr.width / 2, pr.top + pr.height / 2);
@@ -2057,13 +2279,14 @@
       return;
     }
 
-    // Our turn -> Auto-Play
+    // Our turn -> Auto-Play (check Opening Trap Mode first!)
     if (autoPlayedPlacement === placement || autoPlayTimer) return;
-    if (!done && depth < targetMinDepth) return;
+    const trap = getTrapMove(S.openingTrap, placement, ctx.turn);
+    if (!trap && !done && depth < targetMinDepth) return;
 
     const sel = getActiveMoveSelection(lines);
     const chosen = lines[sel.idx] || lines[0];
-    const uci = chosen?.pv?.[0];
+    const uci = trap ? trap.uci : chosen?.pv?.[0];
     if (!uci) return;
 
     const delayMs = computeAutoPlayDelayMs(false);
@@ -2421,11 +2644,12 @@
     if (!S.enabled || !board) return;
     const grid = readGrid(board);
     if (!grid) return;
-    const flipped = board.classList.contains("flipped");
+    const flipped = isBoardFlipped(board);
     const placement = placementOf(grid);
     const hi = highlightInfo(board, grid);
 
     recordLiveTransition(placement);
+    checkAndRecordGameResult(placement, flipped);
 
     let turn = hi?.turn || turnCache.get(placement) || (placement === START_PLACEMENT ? "w" : flipped ? "b" : "w");
     const wk = findPiece(grid, "K"), bk = findPiece(grid, "k");
@@ -2946,6 +3170,7 @@
 
   function apply() {
     applyTheme();
+    renderSessionStats();
     panel.classList.toggle("hidden", !S.enabled || !S.panelVisible);
     $(".auto-pill")?.classList.toggle("on", !!S.autoPlay);
     if (!S.autoPlay || !S.enabled) cancelAutoPlay();
