@@ -1,5 +1,6 @@
-// EXM background: owns the offscreen document (where Stockfish lives) and relays messages.
+// EXM background: owns the offscreen document (Stockfish 17.1 live & local ad-free game review) + optional Chessigma export.
 const OFFSCREEN_URL = "offscreen.html";
+const CHESSIGMA_API = "https://www.chessigma.com/public-api/v1";
 let creating = null;
 
 async function hasOffscreen() {
@@ -37,17 +38,69 @@ async function sendToOffscreen(msg, tries = 20) {
   throw new Error("Engine page never came up");
 }
 
+async function openOnChessigma(tabId, pgn) {
+  try {
+    const res = await fetch(`${CHESSIGMA_API}/game`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pgn }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const url = data.url || (data.gameId ? `https://www.chessigma.com/games/${data.gameId}` : null);
+    if (!url) throw new Error("No URL returned");
+    chrome.tabs.create({ url, active: true });
+    chrome.tabs.sendMessage(tabId, { type: "exm-chessigma-opened", url }).catch(() => {});
+  } catch (e) {
+    chrome.tabs.sendMessage(tabId, { type: "exm-chessigma-opened", error: String(e?.message || e) }).catch(() => {});
+  }
+}
+
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type === "exm-analyze" && sender.tab) {
     const tabId = sender.tab.id;
     ensureOffscreen()
       .then(() =>
-        sendToOffscreen({ target: "exm-offscreen", type: "analyze", id: msg.id, fen: msg.fen, depth: msg.depth, tabId })
+        sendToOffscreen({
+          target: "exm-offscreen",
+          type: "analyze",
+          id: msg.id,
+          fen: msg.fen,
+          depth: msg.depth,
+          elo: msg.elo || null,
+          tabId,
+        })
       )
       .catch((e) =>
         chrome.tabs.sendMessage(tabId, { type: "exm-update", id: msg.id, error: String(e) }).catch(() => {})
       );
+  } else if (msg?.type === "exm-review" && sender.tab) {
+    const tabId = sender.tab.id;
+    ensureOffscreen()
+      .then(() =>
+        sendToOffscreen({
+          target: "exm-offscreen",
+          type: "review-batch",
+          id: msg.id,
+          positions: msg.positions,
+          depth: msg.depth,
+          tabId,
+        })
+      )
+      .catch((e) =>
+        chrome.tabs.sendMessage(tabId, { type: "exm-review-error", id: msg.id, error: String(e) }).catch(() => {})
+      );
+  } else if (msg?.type === "exm-review-cancel") {
+    ensureOffscreen()
+      .then(() => sendToOffscreen({ target: "exm-offscreen", type: "review-cancel", id: msg.id }))
+      .catch(() => {});
+  } else if (msg?.type === "exm-open-chessigma" && sender.tab) {
+    openOnChessigma(sender.tab.id, msg.pgn);
   } else if (msg?.target === "exm-bg" && msg.type === "update") {
     chrome.tabs.sendMessage(msg.tabId, { ...msg, type: "exm-update" }).catch(() => {});
+  } else if (msg?.target === "exm-bg" && msg.type === "review-progress") {
+    chrome.tabs.sendMessage(msg.tabId, { ...msg, type: "exm-review-progress" }).catch(() => {});
+  } else if (msg?.target === "exm-bg" && msg.type === "review-done") {
+    chrome.tabs.sendMessage(msg.tabId, { ...msg, type: "exm-review-done" }).catch(() => {});
   }
 });

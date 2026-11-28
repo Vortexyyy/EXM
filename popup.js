@@ -1,14 +1,107 @@
 const DEFAULTS = {
   enabled: true,
   arrows: true,
+  evalBar: true,
+  threatArrow: true,
+  autoTurbo: true,
+  holdToPeek: false,
   panelVisible: true,
   onlyMyTurn: false,
   depth: 20,
   humanize: true,
-  blunderRate: 20
+  blunderRate: 20,
+  reviewDepth: 12,
+  theme: "obsidian",
+  style: "balanced",
+  limitElo: false,
+  targetElo: 1800,
+  autoPlay: false,
+  autoBrain: true,
+  autoPlayHumanMouse: true,
+  autoPremove: false,
+  autoPlayPaceSync: true,
+  autoPlayDelayMin: 500,
+  autoPlayDelayMax: 1800,
+  autoPlayMinDepth: 14,
 };
 
-const toggles = ["enabled", "panelVisible", "arrows", "onlyMyTurn", "humanize"];
+const POPUP_THEMES = {
+  obsidian: {
+    bg: "#0c0e14",
+    hd: "#131620",
+    card: "#161a26",
+    accent: "#00f59b",
+    accentSoft: "rgba(0, 245, 155, 0.14)",
+    text: "#f1f4f9",
+    muted: "#8b93a6",
+  },
+  gold: {
+    bg: "#0d0c0a",
+    hd: "#171410",
+    card: "#1b1812",
+    accent: "#f5c451",
+    accentSoft: "rgba(245, 196, 81, 0.15)",
+    text: "#faf5e8",
+    muted: "#a69c86",
+  },
+  cyber: {
+    bg: "#100b1a",
+    hd: "#1a122b",
+    card: "#1e1632",
+    accent: "#c47aff",
+    accentSoft: "rgba(196, 122, 255, 0.16)",
+    text: "#f3eeff",
+    muted: "#9e91ba",
+  },
+  blood: {
+    bg: "#120a0c",
+    hd: "#1e1013",
+    card: "#221317",
+    accent: "#ff385c",
+    accentSoft: "rgba(255, 56, 92, 0.16)",
+    text: "#faf0f2",
+    muted: "#b09096",
+  },
+  stealth: {
+    bg: "#211f1c",
+    hd: "#262421",
+    card: "#2d2b28",
+    accent: "#81b64c",
+    accentSoft: "rgba(129, 182, 76, 0.16)",
+    text: "#e2e0dd",
+    muted: "#989693",
+  },
+};
+
+const toggles = [
+  "enabled",
+  "panelVisible",
+  "arrows",
+  "evalBar",
+  "threatArrow",
+  "autoTurbo",
+  "holdToPeek",
+  "onlyMyTurn",
+  "humanize",
+  "limitElo",
+  "autoPlay",
+  "autoBrain",
+  "autoPlayHumanMouse",
+  "autoPremove",
+  "autoPlayPaceSync",
+];
+
+function applyPopupTheme(key) {
+  const t = POPUP_THEMES[key] || POPUP_THEMES.obsidian;
+  const r = document.documentElement.style;
+  r.setProperty("--bg", t.bg);
+  r.setProperty("--hd", t.hd);
+  r.setProperty("--card", t.card);
+  r.setProperty("--accent", t.accent);
+  r.setProperty("--accent-soft", t.accentSoft);
+  r.setProperty("--text", t.text);
+  r.setProperty("--muted", t.muted);
+}
 
 function depthNote(d) {
   if (d <= 12) return "fast, ~2500 strength — club-killer";
@@ -18,36 +111,126 @@ function depthNote(d) {
 }
 
 function blunderNote(rate) {
-  if (rate <= 10) return "subtle (~94-96% accuracy, still risky)";
-  if (rate <= 25) return "sweet spot (~86-92% accuracy, looks natural)";
-  return "heavy human mistakes (~78-85% accuracy)";
+  if (rate <= 10) return "subtle (~94–96% accuracy)";
+  if (rate <= 25) return "sweet spot (~86–92% accuracy, looks natural)";
+  return "heavy human mistakes (~78–85% accuracy)";
 }
 
+function eloNote(e) {
+  if (e <= 1350) return "casual club / beginner (~1000–1350)";
+  if (e <= 1750) return "intermediate tournament (~1400–1750)";
+  if (e <= 2200) return "expert / NM strength (~1800–2200)";
+  return "IM / GM strength (~2250–2800)";
+}
+
+function reviewNote(d) {
+  if (d <= 11) return "very fast (~10–20s per full game)";
+  if (d <= 14) return "balanced (~25–45s per full game)";
+  return "deep review — slower on 50+ move games";
+}
+
+// Tab switching
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const tab = btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("active", p.id === "pane-" + tab));
+  });
+});
+
 chrome.storage.local.get(DEFAULTS).then((s) => {
+  const themeSel = document.getElementById("theme");
+  themeSel.value = s.theme || "obsidian";
+  applyPopupTheme(themeSel.value);
+  themeSel.addEventListener("change", () => {
+    applyPopupTheme(themeSel.value);
+    chrome.storage.local.set({ theme: themeSel.value });
+  });
+
+  const styleSel = document.getElementById("style");
+  styleSel.value = s.style || "balanced";
+  styleSel.addEventListener("change", () => chrome.storage.local.set({ style: styleSel.value }));
+
+  const syncDimStates = () => {
+    const hum = document.getElementById("humanize").checked;
+    const elo = document.getElementById("limitElo").checked;
+    const ap = document.getElementById("autoPlay").checked;
+    const pace = document.getElementById("autoPlayPaceSync").checked;
+    document.getElementById("blunderGroup").style.opacity = hum ? "1" : "0.4";
+    document.getElementById("eloGroup").style.opacity = elo ? "1" : "0.4";
+    document.getElementById("autoPlayGroup").style.opacity = ap ? "1" : "0.45";
+    document.getElementById("delayMinGroup").style.opacity = pace ? "0.45" : "1";
+    document.getElementById("delayMaxGroup").style.opacity = pace ? "0.45" : "1";
+  };
+
   for (const id of toggles) {
     const el = document.getElementById(id);
     if (!el) continue;
     el.checked = !!s[id];
     el.addEventListener("change", () => {
       chrome.storage.local.set({ [id]: el.checked });
-      if (id === "humanize") {
-        document.getElementById("blunderGroup").style.opacity = el.checked ? "1" : "0.4";
-      }
+      syncDimStates();
     });
   }
 
-  // Blunder slider
+  // Auto-Play sliders
+  const apMin = document.getElementById("autoPlayDelayMin");
+  const apMax = document.getElementById("autoPlayDelayMax");
+  const apDepth = document.getElementById("autoPlayMinDepth");
+
+  const showApDelay = () => {
+    let minV = +apMin.value;
+    let maxV = +apMax.value;
+    if (minV > maxV) {
+      maxV = minV;
+      apMax.value = maxV;
+    }
+    document.getElementById("apMinV").textContent = (minV / 1000).toFixed(2) + "s";
+    document.getElementById("apMaxV").textContent = (maxV / 1000).toFixed(2) + "s";
+    document.getElementById("apDelayNote").textContent =
+      `Randomly waits ${(minV / 1000).toFixed(2)}s – ${(maxV / 1000).toFixed(2)}s when pace-sync is off`;
+  };
+  apMin.value = s.autoPlayDelayMin ?? 500;
+  apMax.value = s.autoPlayDelayMax ?? 1800;
+  showApDelay();
+  apMin.addEventListener("input", showApDelay);
+  apMax.addEventListener("input", showApDelay);
+  apMin.addEventListener("change", () =>
+    chrome.storage.local.set({ autoPlayDelayMin: +apMin.value, autoPlayDelayMax: +apMax.value })
+  );
+  apMax.addEventListener("change", () =>
+    chrome.storage.local.set({ autoPlayDelayMin: +apMin.value, autoPlayDelayMax: +apMax.value })
+  );
+
+  const showApDepth = () => {
+    document.getElementById("apDepthV").textContent = "d" + apDepth.value;
+  };
+  apDepth.value = s.autoPlayMinDepth ?? 14;
+  showApDepth();
+  apDepth.addEventListener("input", showApDepth);
+  apDepth.addEventListener("change", () => chrome.storage.local.set({ autoPlayMinDepth: +apDepth.value }));
+
+  // Humanize slider
   const bRange = document.getElementById("blunderRate");
-  const bGroup = document.getElementById("blunderGroup");
   const showB = () => {
     document.getElementById("bv").textContent = bRange.value + "%";
     document.getElementById("bn").textContent = blunderNote(+bRange.value);
   };
   bRange.value = s.blunderRate || 20;
   showB();
-  if (!s.humanize) bGroup.style.opacity = "0.4";
   bRange.addEventListener("input", showB);
   bRange.addEventListener("change", () => chrome.storage.local.set({ blunderRate: +bRange.value }));
+
+  // Elo slider
+  const eRange = document.getElementById("targetElo");
+  const showE = () => {
+    document.getElementById("ev").textContent = eRange.value;
+    document.getElementById("en").textContent = eloNote(+eRange.value);
+  };
+  eRange.value = s.targetElo || 1800;
+  showE();
+  eRange.addEventListener("input", showE);
+  eRange.addEventListener("change", () => chrome.storage.local.set({ targetElo: +eRange.value }));
 
   // Depth slider
   const range = document.getElementById("depth");
@@ -59,4 +242,6 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   show();
   range.addEventListener("input", show);
   range.addEventListener("change", () => chrome.storage.local.set({ depth: +range.value }));
+
+  syncDimStates();
 });
