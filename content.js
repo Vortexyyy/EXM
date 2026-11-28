@@ -752,8 +752,24 @@
     }
   })();
 
-  function getTrapMove(trapKey, placement, turn) {
+  let customTrapCacheSrc = "";
+  let customTrapMap = new Map();
+
+  function getTrapMove(trapKey, placement, turn, customPgnText = "") {
     if (!trapKey || trapKey === "none") return null;
+    if (trapKey === "custom") {
+      if (customPgnText !== customTrapCacheSrc) {
+        customTrapCacheSrc = customPgnText;
+        customTrapMap = new Map();
+        const plies = parsePgn(customPgnText || "");
+        for (const p of plies) {
+          const pl = p.fenBefore.split(" ")[0];
+          const k = `${pl} ${p.turn}`;
+          if (!customTrapMap.has(k)) customTrapMap.set(k, { uci: p.uci, label: "Custom Book" });
+        }
+      }
+      return customTrapMap.get(`${placement} ${turn}`) || null;
+    }
     const entry = TRAP_BOOK.get(trapKey);
     if (!entry || entry.side !== turn) return null;
     return entry.map.get(placement) || null;
@@ -1033,12 +1049,14 @@
     autoTurbo: true,
     style: "balanced",
     openingTrap: "none",
+    customTrapPgn: "",
     limitElo: false,
     targetElo: 1800,
     autoPlay: false,
     autoBrain: true,
     autoPlayHumanMouse: true,
     autoPremove: false,
+    autoQueue: false,
     autoPlayPaceSync: true,
     autoPlayDelayMin: 500,
     autoPlayDelayMax: 1800,
@@ -1131,6 +1149,8 @@
   let manualFlipFor = null;
   let activeTab = "live"; // "live" | "review"
   let peeking = false;
+  let bossHidden = false;
+  let autoQueueTimer = null;
   let hoveredLineIdx = null;
   let lastDetectedOpening = "";
   let lastEvalCpWhite = 0;
@@ -1566,7 +1586,7 @@
 
   function syncOverlayRect() {
     const peekHidden = S.holdToPeek && !peeking && activeTab === "live";
-    const visibleBoard = board && board.isConnected && S.enabled && !peekHidden;
+    const visibleBoard = board && board.isConnected && S.enabled && !bossHidden && !peekHidden;
     if (!visibleBoard) {
       ov.style.display = "none";
       eb.style.display = "none";
@@ -1689,6 +1709,28 @@
     if (pEl) pEl.textContent = `${pct}%`;
   }
 
+  function scheduleAutoQueue() {
+    if (!S.enabled || !S.autoPlay || !S.autoQueue || bossHidden || autoQueueTimer) return;
+    const delayMs = 2200 + Math.floor(Math.random() * 1800);
+    autoQueueTimer = setTimeout(() => {
+      autoQueueTimer = null;
+      if (!S.enabled || !S.autoPlay || !S.autoQueue || bossHidden) return;
+      let btn = null;
+      if (IS_LICHESS) {
+        btn =
+          document.querySelector(".follow-up a.button, .follow-up button.button") ||
+          [...document.querySelectorAll("a, button")].find((el) => /new opponent|rematch|play again/i.test(el.textContent || ""));
+      } else {
+        btn =
+          document.querySelector('[data-cy="game-over-modal-new-game-button"], button[aria-label*="New"], button[aria-label*="Rematch"]') ||
+          [...document.querySelectorAll(".game-over-modal-content button, .board-modal-container-container button")].find((el) =>
+            /new \d+|new game|play again|rematch/i.test(el.textContent || "")
+          );
+      }
+      if (btn) btn.click();
+    }, delayMs);
+  }
+
   function recordGameResult(outcome, key) {
     if (!outcome || recordedResultKey === key) return;
     recordedResultKey = key;
@@ -1697,6 +1739,7 @@
     else if (outcome === "loss") cur.losses++;
     else if (outcome === "draw") cur.draws++;
     save({ sessionStats: cur });
+    scheduleAutoQueue();
   }
 
   function checkAndRecordGameResult(placement, flipped) {
@@ -1771,8 +1814,21 @@
     true
   );
 
-  // Hold-to-peek, auto-play & panel toggle keys
+  // Hold-to-peek, boss key, auto-play & panel toggle keys
   window.addEventListener("keydown", (e) => {
+    if (e.altKey && e.key.toLowerCase() === "h") {
+      e.preventDefault();
+      bossHidden = !bossHidden;
+      if (bossHidden) {
+        cancelAutoPlay();
+        if (autoQueueTimer) {
+          clearTimeout(autoQueueTimer);
+          autoQueueTimer = null;
+        }
+      }
+      apply();
+      return;
+    }
     if (e.altKey && e.key.toLowerCase() === "x") {
       save({ panelVisible: !S.panelVisible });
       return;
@@ -2280,8 +2336,8 @@
     }
 
     // Our turn -> Auto-Play (check Opening Trap Mode first!)
-    if (autoPlayedPlacement === placement || autoPlayTimer) return;
-    const trap = getTrapMove(S.openingTrap, placement, ctx.turn);
+    if (autoPlayedPlacement === placement || autoPlayTimer || bossHidden) return;
+    const trap = getTrapMove(S.openingTrap, placement, ctx.turn, S.customTrapPgn);
     if (!trap && !done && depth < targetMinDepth) return;
 
     const sel = getActiveMoveSelection(lines);
@@ -3171,9 +3227,9 @@
   function apply() {
     applyTheme();
     renderSessionStats();
-    panel.classList.toggle("hidden", !S.enabled || !S.panelVisible);
-    $(".auto-pill")?.classList.toggle("on", !!S.autoPlay);
-    if (!S.autoPlay || !S.enabled) cancelAutoPlay();
+    panel.classList.toggle("hidden", !S.enabled || !S.panelVisible || bossHidden);
+    $(".auto-pill")?.classList.toggle("on", !!S.autoPlay && !bossHidden);
+    if (!S.autoPlay || !S.enabled || bossHidden) cancelAutoPlay();
     placePanel();
     updatePeekVisuals();
     syncOverlayRect();

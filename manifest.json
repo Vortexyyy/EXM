@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "EXM",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Premium Stockfish 17.1 chess overlay, Auto Brain auto-play, premoves, opening traps, session stats & review for chess.com and lichess.org.",
   "permissions": ["offscreen", "storage"],
   "host_permissions": ["https://www.chessigma.com/*"],

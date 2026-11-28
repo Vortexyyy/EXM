@@ -1,41 +1,45 @@
-<p align="center">
-  <img src="docs/banner.svg" alt="EXM — Local Stockfish 17.1 Analysis for chess.com" width="100%">
-</p>
+<div align="center">
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-Chromium%20MV3-0f172a?style=flat-square&logo=googlechrome&logoColor=34d399" alt="Chromium MV3">
-  <img src="https://img.shields.io/badge/Engine-Stockfish%2017.1%20NNUE-0f172a?style=flat-square&logo=webassembly&logoColor=facc15" alt="Stockfish 17.1">
-  <img src="https://img.shields.io/badge/Privacy-100%25%20Local-0f172a?style=flat-square&logo=shield&logoColor=22d3ee" alt="100% Local">
-  <img src="https://img.shields.io/badge/License-GPL--3.0-0f172a?style=flat-square" alt="GPL-3.0">
-</p>
+<img src="docs/banner.svg" alt="EXM Banner" width="100%" />
 
-<p align="center">
-  <strong>Real-time, 100% local Stockfish 17.1 (NNUE) MultiPV analysis for chess.com.</strong><br>
-  Zero servers. Zero telemetry. Instant top-3 lines and board arrows right inside Chromium.
-</p>
+# EXM v2.2 — Stockfish 17.1 Studio
 
-<p align="center">
-  <a href="#features">Features</a> •
-  <a href="#installation">Installation</a> •
-  <a href="#controls">Controls</a> •
-  <a href="#architecture">Architecture</a> •
-  <a href="#license">License</a>
-</p>
+**Premium chess overlay, Auto Brain humanized auto-play, premoves, opening traps, session stats & ad-free local game review for `chess.com` and `lichess.org`.**
+
+![Manifest V3](https://img.shields.io/badge/Manifest-V3-00f59b?style=flat-square&logo=googlechrome&logoColor=111)
+![Stockfish 17.1](https://img.shields.io/badge/Engine-Stockfish%2017.1%20NNUE-00d4ff?style=flat-square)
+![Platforms](https://img.shields.io/badge/Platforms-Chess.com%20%7C%20Lichess.org-f5c451?style=flat-square)
+![Version](https://img.shields.io/badge/Version-2.2.0-c47aff?style=flat-square)
+
+</div>
 
 ---
 
-> [!IMPORTANT]
-> **Fair-Play Notice:** EXM is built for post-game analysis, puzzles, bot matches, and study. Using engine assistance in live or rated games violates chess.com's Fair Play Policy and can result in account closure.
+## Highlights
 
-## Features
+| Feature | Description |
+| :--- | :--- |
+| **Auto Brain (Smart Limiter)** | Dynamically budgets think-time per move from your live clock and board phase (`book`, `snap`, `cruise`, `deep think`, `clutch`, `time-save`, `panic`) and locks `#1` on critical/defensive positions so it never throws a game. |
+| **Human-Like Auto-Play** | Curved Bezier mouse movement with ease-in-out velocity, natural hover pauses, organic bell-curved timing, mixed drag-and-drop (~65%) and click-move-click (~35%), per-square landing jitter, and **Smart Manual Takeover** (clicking the board immediately cancels any queued move). |
+| **Auto-Premove & Auto-Queue** | Queues Stockfish's expected reply (`pv[1]`) on the opponent's turn, and optionally clicks **New Game / Rematch** after a game finishes. |
+| **Opening Trap Mode + Custom PGN** | Built-in repertoires (**Vienna Gambit**, **Evans Gambit**, **Fried Liver**, **London System**, **Stafford Gambit**, **Englund Gambit**) plus a **Custom PGN** importer for your own lines. |
+| **Native Chess.com & Lichess Support** | Full board reading, flipped orientation detection, live eval bar, opponent threat arrow, tactical motif badges (`MATE`, `FORK`, `FREE PIECE`, `SAC`, `PROMO`, `CHECK`), and promotion handling on both sites. |
+| **Ad-Free Local Game Review** | Instant Stockfish 17.1 game review directly inside the floating panel with accuracy %, estimated Elo, interactive eval graph, key moments filter, and annotated PGN export. |
+| **Studio Glass UI & 5 Themes** | Closed Shadow DOM overlay with **Obsidian Neon**, **Midnight Gold**, **Cyber Violet**, **Blood Moon**, and **Chess.com Stealth** themes + live **W / L / D** session stats footer. |
 
-| Feature | Details |
-| --- | --- |
-| **Stockfish 17.1 NNUE** | Full neural-network evaluation compiled to single-threaded WebAssembly (`MultiPV 3`). |
-| **100% Local Execution** | Runs inside a dedicated MV3 Offscreen Web Worker — no external APIs, accounts, or analytics. |
-| **Live Board Overlay** | Draws color-coded best-move arrows directly on `wc-chess-board` alongside a draggable eval panel. |
-| **Smart Turn Detection** | Infers side-to-move from last-move highlights with check-legality fallback and manual flip. |
-| **Configurable Depth** | Adjust search depth (`8`–`30`), toggle arrows, or restrict analysis to your turn only. |
+---
+
+## Hotkeys
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Alt + H` | **Boss Key** — instantly hides panel, arrows, eval bar & pauses Auto-Play |
+| `Alt + A` | Toggle **Auto-Play** on/off |
+| `Alt + X` | Show / hide the floating EXM panel |
+| `Alt` / `V` | Hold to peek (when *Hold to peek* is enabled) |
+| `Esc` | Cancel any queued Auto-Play / Premove immediately |
+
+---
 
 ## Installation
 
@@ -43,30 +47,17 @@
    ```bash
    git clone https://github.com/Vortexyyy/EXM.git
    ```
-2. Open `chrome://extensions` (or `brave://extensions`) and enable **Developer mode**.
-3. Click **Load unpacked** and select the cloned `EXM` directory.
-4. Open a chess.com analysis board — the floating EXM panel appears automatically.
+2. Open Chrome / Brave / Edge and navigate to `chrome://extensions`.
+3. Enable **Developer mode** (top-right toggle).
+4. Click **Load unpacked** and select the `EXM` folder.
+5. Open [chess.com](https://www.chess.com) or [lichess.org](https://lichess.org) — EXM attaches automatically.
 
-## Controls
-
-| Surface | Action |
-| --- | --- |
-| **Toolbar Popup** | Toggle extension, floating panel, board arrows, only-on-my-turn mode, and depth (`8`–`30`). |
-| **Floating Panel** | Drag by header to reposition · `-` to collapse · `×` to hide · Flip icon to switch side-to-move. |
-| **Keyboard** | Press `Alt + X` to toggle panel visibility at any time. |
+---
 
 ## Architecture
 
-```mermaid
-flowchart LR
-  A["chess.com DOM<br/>(wc-chess-board)"] -->|MutationObserver + FEN| B["content.js"]
-  B -->|Runtime Message| C["background.js<br/>(Service Worker)"]
-  C -->|Offscreen API| D["offscreen.html / offscreen.js"]
-  D -->|Web Worker| E["Stockfish 17.1 WASM<br/>(MultiPV 3)"]
-  E -->|Streaming Eval & Lines| B
-  B -->|SVG Arrows + Panel| A
-```
-
-## License
-
-Stockfish is licensed under **GPL-3.0** (see [`engine/LICENSE-stockfish.txt`](engine/LICENSE-stockfish.txt)). EXM is distributed under the same license. Not affiliated with or endorsed by chess.com.
+- `manifest.json` — Manifest V3 extension config targeting `chess.com` and `lichess.org`.
+- `offscreen.html` / `offscreen.js` — Hosts the local Stockfish 17.1 NNUE WebAssembly worker (`engine/`) for live MultiPV=3 analysis and local batch game review.
+- `background.js` — Service worker managing the offscreen engine lifecycle and tab message routing.
+- `content.js` — Closed Shadow DOM Studio UI, board readers (Chess.com + Lichess), Auto Brain limiter, curved-path Auto-Play & Premoves, Opening Trap book, Session Stats, and Game Review renderer.
+- `popup.html` / `popup.js` — 3-tab control center (`OVERLAY`, `AUTO-PLAY`, `ENGINE`) synced via `chrome.storage.local`.

@@ -14,12 +14,14 @@ const DEFAULTS = {
   theme: "obsidian",
   style: "balanced",
   openingTrap: "none",
+  customTrapPgn: "",
   limitElo: false,
   targetElo: 1800,
   autoPlay: false,
   autoBrain: true,
   autoPlayHumanMouse: true,
   autoPremove: false,
+  autoQueue: false,
   autoPlayPaceSync: true,
   autoPlayDelayMin: 500,
   autoPlayDelayMax: 1800,
@@ -89,6 +91,7 @@ const toggles = [
   "autoBrain",
   "autoPlayHumanMouse",
   "autoPremove",
+  "autoQueue",
   "autoPlayPaceSync",
 ];
 
@@ -153,8 +156,16 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   styleSel.addEventListener("change", () => chrome.storage.local.set({ style: styleSel.value }));
 
   const trapSel = document.getElementById("openingTrap");
+  const customWrap = document.getElementById("customTrapWrap");
+  const customTa = document.getElementById("customTrapPgn");
   trapSel.value = s.openingTrap || "none";
-  trapSel.addEventListener("change", () => chrome.storage.local.set({ openingTrap: trapSel.value }));
+  customTa.value = s.customTrapPgn || "";
+  customWrap.style.display = trapSel.value === "custom" ? "block" : "none";
+  trapSel.addEventListener("change", () => {
+    customWrap.style.display = trapSel.value === "custom" ? "block" : "none";
+    chrome.storage.local.set({ openingTrap: trapSel.value });
+  });
+  customTa.addEventListener("change", () => chrome.storage.local.set({ customTrapPgn: customTa.value }));
 
   const syncDimStates = () => {
     const hum = document.getElementById("humanize").checked;
