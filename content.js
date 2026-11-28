@@ -1064,7 +1064,7 @@
     autoPlayMinDepth: 14,
     soundFx: true,
     miniHud: false,
-    sessionStats: { wins: 0, losses: 0, draws: 0 },
+    sessionStats: { wins: 0, losses: 0, draws: 0, lossStreak: 0 },
   };
 
   const THEMES = {
@@ -1158,6 +1158,8 @@
   let lastDetectedOpening = "";
   let lastEvalCpWhite = 0;
   let lastEvalMateObj = null;
+  let liveAccSamples = [];
+  let lastMyEvalCpW = null;
   let turnStartedAt = Date.now();
   let lastPlacementForTimer = "";
   let prevWhiteEval = null; // { placement, cpW }
@@ -1713,20 +1715,33 @@
   $(".close").addEventListener("click", () => save({ panelVisible: false }));
 
   let audioCtx = null;
-  function playSoftTone(freq = 520, dur = 0.055) {
+  function playMoveSound(kind = "move") {
     if (!S.soundFx) return;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.035, audioCtx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start();
-      osc.stop(audioCtx.currentTime + dur);
+      const now = audioCtx.currentTime;
+      const playWood = (freq, dur, vol = 0.08, delay = 0) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = kind === "check" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.45), now + delay + dur);
+        gain.gain.setValueAtTime(vol, now + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + delay);
+        osc.stop(now + delay + dur);
+      };
+      if (kind === "capture") {
+        playWood(240, 0.055, 0.11, 0);
+        playWood(150, 0.045, 0.07, 0.015);
+      } else if (kind === "check") {
+        playWood(660, 0.06, 0.08, 0);
+        playWood(880, 0.07, 0.07, 0.06);
+      } else {
+        playWood(190, 0.045, 0.08, 0);
+      }
     } catch {}
   }
 
@@ -1812,10 +1827,16 @@
   function recordGameResult(outcome, key) {
     if (!outcome || recordedResultKey === key) return;
     recordedResultKey = key;
-    const cur = { wins: 0, losses: 0, draws: 0, ...(S.sessionStats || {}) };
-    if (outcome === "win") cur.wins++;
-    else if (outcome === "loss") cur.losses++;
-    else if (outcome === "draw") cur.draws++;
+    const cur = { wins: 0, losses: 0, draws: 0, lossStreak: 0, ...(S.sessionStats || {}) };
+    if (outcome === "win") {
+      cur.wins++;
+      cur.lossStreak = 0;
+    } else if (outcome === "loss") {
+      cur.losses++;
+      cur.lossStreak = (cur.lossStreak || 0) + 1;
+    } else if (outcome === "draw") {
+      cur.draws++;
+    }
     save({ sessionStats: cur });
     scheduleAutoQueue();
   }
@@ -2039,6 +2060,11 @@
     // Guard 1: never throw away an obvious forced "only move" or mating tactic
     if ((lines[0].type === "mate" && lines[0].value > 0 && lines[1].type !== "mate") || bestCp - secondCp >= 140) {
       return { idx: 0, reason: "only" };
+    }
+
+    // Anti-Tilt / Lose-Streak Guard: after 2+ losses in a row, lock #1 to stop the bleeding
+    if ((S.sessionStats?.lossStreak || 0) >= 2) {
+      return { idx: 0, reason: "tilt" };
     }
 
     // Auto Brain smart limiter: lock #1 in critical/defensive spots so we never throw the game
@@ -2491,7 +2517,12 @@
       autoPlayIsPremove = false;
       autoPlayedPlacement = expectedPlacement;
       updateAutoPlayBar();
-      playSoftTone(540, 0.05);
+      const tf = moveToPlay.charCodeAt(2) - 97, tr = +moveToPlay[3] - 1;
+      const isCap = !!ctx.grid[tr]?.[tf];
+      const afterG = play(ctx.grid, moveToPlay);
+      const oppK = findPiece(afterG, ctx.turn === "w" ? "k" : "K");
+      const isChk = !!(oppK && attacked(afterG, oppK.r, oppK.f, ctx.turn === "w"));
+      playMoveSound(isChk ? "check" : isCap ? "capture" : "move");
       pulsePanel();
       executeUciMove(moveToPlay);
     }, delayMs);
@@ -2568,9 +2599,11 @@
         const pc = ctx.grid[+mv[1] - 1][mv.charCodeAt(0) - 97] || "";
         const isChosen = i === sel.idx;
         let badge = "";
-        if (i === sel.idx && (S.humanize || sel.reason === "aggro" || sel.reason === "solid" || sel.reason === "only" || sel.reason === "clutch")) {
+        if (i === sel.idx && (S.humanize || sel.reason === "aggro" || sel.reason === "solid" || sel.reason === "only" || sel.reason === "clutch" || sel.reason === "tilt")) {
           if (sel.reason === "only") {
             badge = `<span class="badge" style="background:color-mix(in srgb,${t.accent2} 22%,transparent);color:${t.accent2}">ONLY</span>`;
+          } else if (sel.reason === "tilt") {
+            badge = `<span class="badge" style="background:color-mix(in srgb,${t.threat} 22%,transparent);color:${t.threat}">TILT GUARD</span>`;
           } else if (sel.reason === "clutch") {
             badge = `<span class="badge" style="background:color-mix(in srgb,${t.accent} 24%,transparent);color:${t.accent}">CLUTCH</span>`;
           } else if (sel.reason === "human") {
@@ -2852,6 +2885,11 @@
     if (S.limitElo) {
       effDepth = Math.min(effDepth, Math.max(6, Math.round(6 + (S.targetElo - 1000) / 140)));
     }
+    let pieceCount = 0;
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) if (grid[r][f]) pieceCount++;
+    if (pieceCount <= 7 && (myClock == null || myClock >= 25)) {
+      effDepth = Math.min(30, effDepth + 4); // Endgame Mate-Finder Boost
+    }
     if (myClock != null && myClock < 10) effDepth = Math.min(effDepth, 9);
     else if (myClock != null && myClock < 25) effDepth = Math.min(effDepth, 12);
 
@@ -2869,6 +2907,8 @@
 
     if (placement === START_PLACEMENT) {
       lastDetectedOpening = "";
+      liveAccSamples = [];
+      lastMyEvalCpW = null;
     } else {
       const op = detectOpeningByPlacement(placement);
       if (op) lastDetectedOpening = op.name;
@@ -2951,10 +2991,23 @@
           const mateObj = msg.lines[0].type === "mate" ? { ...msg.lines[0], turn: ctx.turn } : null;
           updateEvalBar(curCpW, mateObj);
 
-          // Opponent blunder alert (when it's our turn and eval swung >= 1.30 pawns in our favor)
+          // Live Accuracy % meter + Opponent blunder alert
           if (msg.done) {
             const placement = ctx.fen.split(" ")[0];
             const mine = ctx.flipped ? "b" : "w";
+            if (ctx.turn === mine) {
+              if (lastMyEvalCpW != null && prevWhiteEval && prevWhiteEval.placement !== placement) {
+                const wpBefore = mine === "w" ? winProbWhite(lastMyEvalCpW) : 1 - winProbWhite(lastMyEvalCpW);
+                const wpAfter = mine === "w" ? winProbWhite(curCpW) : 1 - winProbWhite(curCpW);
+                const wpLoss = Math.max(0, wpBefore - wpAfter);
+                const acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-4.354 * wpLoss) - 3.1669));
+                liveAccSamples.push(acc);
+                const avgAcc = liveAccSamples.reduce((a, b) => a + b, 0) / liveAccSamples.length;
+                const hintEl = $(".turn .hint");
+                if (hintEl) hintEl.textContent = `Acc ${avgAcc.toFixed(0)}%`;
+              }
+              lastMyEvalCpW = curCpW;
+            }
             if (
               prevWhiteEval &&
               prevWhiteEval.placement !== placement &&
