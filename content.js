@@ -1058,6 +1058,7 @@
     autoPlayHumanMouse: true,
     autoPremove: false,
     autoQueue: false,
+    autoAcceptDraw: false,
     autoPlayPaceSync: true,
     autoPlayDelayMin: 500,
     autoPlayDelayMax: 1800,
@@ -1499,6 +1500,7 @@
       .panel.mini{width:236px}
       .panel.mini .tabs,.panel.mini .opening,.panel.mini .pace,.panel.mini .alert,.panel.mini .stats-strip,.panel.mini .row:not(:first-child),.panel.mini .pv{display:none!important}
       .panel.pulse{box-shadow:0 0 0 1px var(--accent),0 20px 50px color-mix(in srgb,var(--accent) 28%,transparent)}
+      .panel.pulse-threat,.eb.pulse-threat{box-shadow:0 0 0 2px var(--threat),0 0 28px color-mix(in srgb,var(--threat) 45%,transparent)!important}
     </style>
     <svg class="ov" viewBox="0 0 800 800"></svg>
     <div class="eb"><div class="eb-w"></div><span class="eb-txt">0.0</span></div>
@@ -1749,6 +1751,15 @@
     panel.classList.add("pulse");
     setTimeout(() => panel.classList.remove("pulse"), 320);
   }
+
+  function flashThreat() {
+    panel.classList.add("pulse-threat");
+    eb.classList.add("pulse-threat");
+    setTimeout(() => {
+      panel.classList.remove("pulse-threat");
+      eb.classList.remove("pulse-threat");
+    }, 650);
+  }
   $(".peek").addEventListener("click", () => save({ holdToPeek: !S.holdToPeek }));
   $(".auto-pill").addEventListener("click", () => {
     const next = !S.autoPlay;
@@ -1943,8 +1954,21 @@
       cancelAutoPlay();
       return;
     }
-    if (!S.holdToPeek) return;
     const tag = (e.target?.tagName || "").toLowerCase();
+    if (tag !== "input" && tag !== "textarea" && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      if ((e.key === "1" || e.key === "2" || e.key === "3") && S.enabled && !bossHidden && activeTab === "live" && lastLines?.length && ctx) {
+        const idx = +e.key - 1;
+        const uci = lastLines[idx]?.pv?.[0];
+        if (uci) {
+          e.preventDefault();
+          cancelAutoPlay();
+          autoPlayedPlacement = ctx.fen.split(" ")[0];
+          executeUciMove(uci);
+          return;
+        }
+      }
+    }
+    if (!S.holdToPeek) return;
     if (tag === "input" || tag === "textarea") return;
     if (e.key === "Alt" || e.key.toLowerCase() === "v") {
       if (!peeking) {
@@ -3019,6 +3043,7 @@
                 const al = $(".alert");
                 al.textContent = `⚡ Opponent blundered (+${(swingForMe / 100).toFixed(2)} swing) — look for the punish`;
                 al.classList.add("show");
+                flashThreat();
               }
             }
             prevWhiteEval = { placement, cpW: curCpW };
@@ -3464,6 +3489,16 @@
       if (b !== board) attach(b);
       if (board && ctx) {
         checkAndRecordGameResult(ctx.fen.split(" ")[0], ctx.flipped);
+        if (S.autoAcceptDraw && !bossHidden) {
+          const mine = ctx.flipped ? "b" : "w";
+          const myCp = mine === "w" ? lastEvalCpWhite : -lastEvalCpWhite;
+          if (myCp <= -300) {
+            const drawBtn = IS_LICHESS
+              ? document.querySelector(".offer-draw.active, .rcontrols button.draw-yes")
+              : document.querySelector('[data-cy="draw-offer-accept-button"], button[aria-label*="Accept Draw"]');
+            if (drawBtn && drawBtn.offsetParent !== null) clickElement(drawBtn);
+          }
+        }
       }
     }, 1000);
   });
