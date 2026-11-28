@@ -2315,7 +2315,11 @@
 
   function computeAutoPlayDelayMs(isPremove = false) {
     if (isPremove) {
-      return Math.round(240 + humanRand() * 480);
+      const myClock = readMyClockSeconds();
+      if (myClock != null && myClock < 15) {
+        return Math.round(350 + humanRand() * 500);
+      }
+      return Math.round(950 + humanRand() * 1350);
     }
     const elapsedMs = Math.max(0, Date.now() - turnStartedAt);
     if (S.autoBrain || S.autoPlayPaceSync) {
@@ -2348,6 +2352,14 @@
       const oppMove = lines[0]?.pv?.[0];
       const replyUci = lines[0]?.pv?.[1];
       if (!oppMove || !replyUci || replyUci.length < 4) return;
+
+      // Don't robotically premove every single move; favor recaptures/obvious replies or ~45% of turns
+      const isRecapturePremove = oppMove.slice(2, 4) === replyUci.slice(2, 4);
+      const myClock = readMyClockSeconds();
+      if (!isRecapturePremove && (myClock == null || myClock >= 15) && hashString(placement + "pm") % 100 >= 45) {
+        autoPremovedPlacement = placement;
+        return;
+      }
 
       const afterOppGrid = play(ctx.grid, oppMove);
       const replySan = san(afterOppGrid, replyUci);
