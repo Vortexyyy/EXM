@@ -1557,7 +1557,7 @@
           <div style="display:flex;justify-content:space-between;font-size:11px"><span class="prog-txt">Preparing…</span><span class="prog-pct">0%</span></div>
           <div class="prog-bar"><div class="prog-fill"></div></div>
         </div>
-        <div class="rev-body"><div class="empty">Click "Review This Game" for an instant, ad-free Stockfish 17.1 review right inside EXM.</div></div>
+        <div class="rev-body"><div class="empty">Click "Review This Game" for an instant, ad-free Stockfish 19 review right inside EXM.</div></div>
       </div>
       <div class="stats-strip">
         <div class="stats-vals">
