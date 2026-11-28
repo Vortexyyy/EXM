@@ -1,5 +1,5 @@
-// EXM engine host: runs Stockfish 17.1 (full NNUE, single-threaded) for live analysis & batch game review.
-const ENGINE = "engine/stockfish-17.1-single-a496a04.js";
+// EXM engine host: runs Stockfish 19 (full NNUE, single-threaded) for live analysis & batch game review.
+const ENGINE = "engine/stockfish-19-single.js";
 const EMIT_EVERY_MS = 150;
 
 const worker = new Worker(ENGINE);

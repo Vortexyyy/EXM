@@ -2,12 +2,12 @@
 
 <img src="docs/banner.svg" alt="EXM Banner" width="100%" />
 
-# EXM v2.2 — Stockfish 17.1 Studio
+# EXM v2.3 — Stockfish 19 Studio
 
 **Premium chess overlay, Auto Brain humanized auto-play, premoves, opening traps, session stats & ad-free local game review for `chess.com` and `lichess.org`.**
 
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-00f59b?style=flat-square&logo=googlechrome&logoColor=111)
-![Stockfish 17.1](https://img.shields.io/badge/Engine-Stockfish%2017.1%20NNUE-00d4ff?style=flat-square)
+![Stockfish 19](https://img.shields.io/badge/Engine-Stockfish%2019%20NNUE-00d4ff?style=flat-square)
 ![Platforms](https://img.shields.io/badge/Platforms-Chess.com%20%7C%20Lichess.org-f5c451?style=flat-square)
 ![Version](https://img.shields.io/badge/Version-2.2.0-c47aff?style=flat-square)
 
