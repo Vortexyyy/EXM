@@ -1709,25 +1709,39 @@
     if (pEl) pEl.textContent = `${pct}%`;
   }
 
-  function scheduleAutoQueue() {
+  function findNewGameButton() {
+    if (IS_LICHESS) {
+      return (
+        document.querySelector(".follow-up a.button, .follow-up button.button, .rcontrols a.rematch, .rcontrols button.rematch") ||
+        [...document.querySelectorAll(".rcontrols a, .rcontrols button, .follow-up a, .follow-up button")].find((el) =>
+          /new opponent|rematch|play again/i.test(el.textContent || "")
+        )
+      );
+    }
+    return (
+      document.querySelector(
+        '[data-cy="game-over-modal-new-game-button"], [data-cy="new-game-index-play"], .game-over-modal-buttons button, .game-over-buttons-component button'
+      ) ||
+      [
+        ...document.querySelectorAll(
+          ".game-over-modal-content button, .board-modal-container-container button, .game-over-modal-container button, .live-game-buttons-component button"
+        ),
+      ].find((el) => /new \d+|new game|play again|rematch/i.test((el.textContent || "") + " " + (el.getAttribute("aria-label") || "")))
+    );
+  }
+
+  function scheduleAutoQueue(retries = 6) {
     if (!S.enabled || !S.autoPlay || !S.autoQueue || bossHidden || autoQueueTimer) return;
-    const delayMs = 2200 + Math.floor(Math.random() * 1800);
+    const delayMs = 1800 + Math.floor(Math.random() * 1400);
     autoQueueTimer = setTimeout(() => {
       autoQueueTimer = null;
       if (!S.enabled || !S.autoPlay || !S.autoQueue || bossHidden) return;
-      let btn = null;
-      if (IS_LICHESS) {
-        btn =
-          document.querySelector(".follow-up a.button, .follow-up button.button") ||
-          [...document.querySelectorAll("a, button")].find((el) => /new opponent|rematch|play again/i.test(el.textContent || ""));
-      } else {
-        btn =
-          document.querySelector('[data-cy="game-over-modal-new-game-button"], button[aria-label*="New"], button[aria-label*="Rematch"]') ||
-          [...document.querySelectorAll(".game-over-modal-content button, .board-modal-container-container button")].find((el) =>
-            /new \d+|new game|play again|rematch/i.test(el.textContent || "")
-          );
+      const btn = findNewGameButton();
+      if (btn) {
+        btn.click();
+      } else if (retries > 0) {
+        scheduleAutoQueue(retries - 1);
       }
-      if (btn) btn.click();
     }, delayMs);
   }
 
@@ -3282,6 +3296,9 @@
       if (!isContextAlive()) return onDeadContext();
       const b = findBoard();
       if (b !== board) attach(b);
+      if (board && ctx) {
+        checkAndRecordGameResult(ctx.fen.split(" ")[0], ctx.flipped);
+      }
     }, 1000);
   });
 })();
