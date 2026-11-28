@@ -307,7 +307,7 @@
         </div>
       </div>
       <div class="master-wrap">
-        <span class="ver-pill">v2.1</span>
+        <span class="ver-pill">v2.2</span>
         <input type="checkbox" id="enabled" title="Master Enable" />
       </div>
     </header>
@@ -345,6 +345,7 @@
             <div class="row-info"><span>Opening Trap Mode</span></div>
             <select id="openingTrap">
               <option value="none">Off (Engine)</option>
+              <option value="custom">Custom PGN</option>
               <option value="vienna">Vienna Gambit (W)</option>
               <option value="evans">Evans Gambit (W)</option>
               <option value="fried_liver">Fried Liver (W)</option>
@@ -353,6 +354,9 @@
               <option value="englund">Englund Gambit (B)</option>
             </select>
           </label>
+          <div id="customTrapWrap" style="display:none;margin-top:6px">
+            <textarea id="customTrapPgn" placeholder="Paste custom opening lines (e.g. 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6)" style="width:100%;height:50px;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:7px;padding:6px;font:11px/1.3 monospace;resize:vertical;outline:none"></textarea>
+          </div>
         </div>
 
         <div class="card">
@@ -422,6 +426,13 @@
               <small>Queues expected reply on opponent's turn</small>
             </div>
             <input type="checkbox" id="autoPremove" />
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>Auto-Queue next game</span>
+              <small>Clicks New Game / Rematch after game ends</small>
+            </div>
+            <input type="checkbox" id="autoQueue" />
           </label>
           <label class="row">
             <div class="row-info">
@@ -498,8 +509,9 @@
     </main>
 
     <footer>
-      <span><kbd>Alt+X</kbd> Panel</span>
+      <span><kbd>Alt+H</kbd> Boss Key</span>
       <span><kbd>Alt+A</kbd> Auto-Play</span>
+      <span><kbd>Alt+X</kbd> Panel</span>
       <span><kbd>Esc</kbd> Stop</span>
     </footer>
 
