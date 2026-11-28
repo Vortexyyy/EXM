@@ -23,6 +23,7 @@ const DEFAULTS = {
   autoPlayHumanMouse: true,
   autoPremove: false,
   autoQueue: false,
+  autoAcceptDraw: false,
   autoPlayPaceSync: true,
   autoPlayDelayMin: 500,
   autoPlayDelayMax: 1800,
@@ -140,6 +141,7 @@ const toggles = [
   "autoPlayHumanMouse",
   "autoPremove",
   "autoQueue",
+  "autoAcceptDraw",
   "autoPlayPaceSync",
   "soundFx",
 ];
@@ -322,4 +324,29 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   range.addEventListener("change", () => chrome.storage.local.set({ depth: +range.value }));
 
   syncDimStates();
+
+  document.getElementById("exportCfgBtn")?.addEventListener("click", async () => {
+    const all = await chrome.storage.local.get(null);
+    const blob = new Blob([JSON.stringify(all, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "exm-config.json";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  const importInput = document.getElementById("importCfgFile");
+  document.getElementById("importCfgBtn")?.addEventListener("click", () => importInput?.click());
+  importInput?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (parsed && typeof parsed === "object") {
+        await chrome.storage.local.set(parsed);
+        location.reload();
+      }
+    } catch {}
+  });
 });

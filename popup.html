@@ -308,7 +308,7 @@
       </div>
       <div class="master-wrap">
         <button id="popoutBtn" title="Open in separate window (hidden when sharing only the game tab)" style="all:unset;cursor:pointer;font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--text)">Pop-out</button>
-        <span class="ver-pill">v2.4</span>
+        <span class="ver-pill">v2.5</span>
         <input type="checkbox" id="enabled" title="Master Enable" />
       </div>
     </header>
@@ -464,6 +464,13 @@
           </label>
           <label class="row">
             <div class="row-info">
+              <span>Smart Draw Guard</span>
+              <small>Auto-accepts draw offers when eval &le; -3.0</small>
+            </div>
+            <input type="checkbox" id="autoAcceptDraw" />
+          </label>
+          <label class="row">
+            <div class="row-info">
               <span>Sync with human pace</span>
               <small>Uses dynamic think-time (snap / normal / tank)</small>
             </div>
@@ -532,6 +539,15 @@
           <small class="slider-note" style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.05)">
             Game Review runs locally with <b>Stockfish 19</b> (zero ads, instant cache)
           </small>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Backup &amp; Restore</div>
+          <div style="display:flex;gap:8px">
+            <button id="exportCfgBtn" style="all:unset;cursor:pointer;flex:1;text-align:center;padding:7px;border-radius:7px;background:var(--bg);border:1px solid var(--border-strong);font-size:11.5px;font-weight:700">Export JSON</button>
+            <button id="importCfgBtn" style="all:unset;cursor:pointer;flex:1;text-align:center;padding:7px;border-radius:7px;background:var(--bg);border:1px solid var(--border-strong);font-size:11.5px;font-weight:700">Import JSON</button>
+          </div>
+          <input type="file" id="importCfgFile" accept=".json,application/json" style="display:none" />
         </div>
       </section>
     </main>
