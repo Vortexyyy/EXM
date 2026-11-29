@@ -1213,7 +1213,9 @@
       if (!cands.length) return null;
       return cands.reduce((a, b) => (b.getBoundingClientRect().width > a.getBoundingClientRect().width ? b : a));
     }
-    const cands = [...document.querySelectorAll("wc-chess-board, chess-board")].filter((b) => b.querySelector(".piece"));
+    const cands = queryAllDeep("wc-chess-board, chess-board").filter(
+      (b) => b.querySelector(".piece") || b.shadowRoot?.querySelector(".piece")
+    );
     if (!cands.length) return null;
     return cands.reduce((a, b) => (b.getBoundingClientRect().width > a.getBoundingClientRect().width ? b : a));
   }
