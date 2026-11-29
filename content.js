@@ -2832,7 +2832,7 @@
       return;
     }
     observer = new MutationObserver(() => scheduleScan());
-    observer.observe(b, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+    observer.observe(b, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"] });
     if (typeof ResizeObserver === "function") {
       resizeObs = new ResizeObserver(syncOverlayRect);
       resizeObs.observe(b);
@@ -2896,8 +2896,9 @@
   }
 
   function scan() {
-    if (!S.enabled || !board) return;
-    const grid = readGrid(board);
+    try {
+      if (!S.enabled || !board) return;
+      const grid = readGrid(board);
     if (!grid) return;
     const flipped = isBoardFlipped(board);
     const placement = placementOf(grid);
@@ -2991,6 +2992,9 @@
       chrome.runtime.sendMessage({ type: "exm-analyze", id: latestId, fen, depth: effDepth, elo: effElo }).catch(onDeadContext);
     } catch (e) {
       onDeadContext(e);
+    }
+    } catch (err) {
+      // Prevent transient DOM/board glitches from killing the scan loop
     }
   }
 
@@ -3505,9 +3509,16 @@
       if (!isContextAlive()) return onDeadContext();
       const b = findBoard();
       if (b !== board) attach(b);
-      if (board && ctx) {
-        checkAndRecordGameResult(ctx.fen.split(" ")[0], ctx.flipped);
-        if (S.autoAcceptDraw && !bossHidden) {
+      if (board) {
+        scan();
+        if (ctx) {
+          checkAndRecordGameResult(ctx.fen.split(" ")[0], ctx.flipped);
+          // If Auto-Play fired but the board didn't change after 4.5s, allow a clean retry
+          if (S.autoPlay && autoPlayedPlacement === ctx.fen.split(" ")[0] && Date.now() - turnStartedAt > 4500 && !autoPlayTimer) {
+            autoPlayedPlacement = "";
+            if (lastLines?.length) maybeScheduleAutoPlay(lastLines, S.depth, true);
+          }
+          if (S.autoAcceptDraw && !bossHidden) {
           const mine = ctx.flipped ? "b" : "w";
           const myCp = mine === "w" ? lastEvalCpWhite : -lastEvalCpWhite;
           if (myCp <= -300) {
@@ -3517,6 +3528,7 @@
             if (drawBtn && drawBtn.offsetParent !== null) clickElement(drawBtn);
           }
         }
+      }
       }
     }, 1000);
   });
