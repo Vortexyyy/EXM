@@ -1,6 +1,6 @@
 // EXM engine host: runs Stockfish 19 (full NNUE, single-threaded) for live analysis & batch game review.
 const ENGINE = "engine/stockfish-19-single.js";
-const EMIT_EVERY_MS = 150;
+const EMIT_EVERY_MS = 350;
 
 const worker = new Worker(ENGINE);
 const send = (cmd) => worker.postMessage(cmd);
@@ -140,7 +140,7 @@ function onLine(line) {
     if (!score || !pv) return;
     current.lines[mpv - 1] = { depth, type: score[1], value: +score[2], pv: pv.trim().split(/\s+/) };
     current.depthSeen = Math.max(current.depthSeen, depth);
-    if (!current.isReview) {
+    if (!current.isReview && current.depthSeen >= 10) {
       const now = Date.now();
       if (now - current.lastEmit > EMIT_EVERY_MS) {
         current.lastEmit = now;

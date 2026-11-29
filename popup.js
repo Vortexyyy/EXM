@@ -36,13 +36,16 @@ const PRESETS = {
   master: {
     depth: 20,
     humanize: true,
-    blunderRate: 20,
+    blunderRate: 15,
     autoBrain: true,
     timeFix: true,
     autoPlayHumanMouse: true,
     autoPlayPaceSync: true,
+    autoPlayMinDepth: 14,
     autoTurbo: true,
     limitElo: false,
+    soundFx: true,
+    theme: "obsidian",
   },
   bullet: {
     depth: 14,
