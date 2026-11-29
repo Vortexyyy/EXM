@@ -785,8 +785,8 @@
     const len = Math.hypot(x2 - x1, y2 - y1);
     if (len < 1) return { def: "", body: "" };
 
-    const def = `<marker id="${id}" viewBox="0 0 10 10" refX="3" refY="5" markerWidth="${headSize}" markerHeight="${headSize}" orient="auto">
-      <path d="M0,0 L10,5 L0,10 z" fill="${color}"/></marker>`;
+    const def = `<marker id="${id}" viewBox="0 0 10 10" refX="4.5" refY="5" markerWidth="${headSize}" markerHeight="${headSize}" orient="auto">
+      <path d="M0,1.2 L9.2,5 L0,8.8 L2.2,5 z" fill="${color}"/></marker>`;
     const dashAttr = dashed ? ` stroke-dasharray="16 12"` : "";
 
     const df = Math.abs(f2 - f1), dr = Math.abs(r2 - r1);
@@ -2739,13 +2739,13 @@
     }
 
     const sel = getActiveMoveSelection(lines);
-    let widths = [24, 10, 7];
-    let alphas = [0.9, 0.75, 0.75];
+    let widths = [20, 11, 8];
+    let alphas = [0.92, 0.55, 0.38];
     if (sel.idx > 0) {
-      widths = [10, 12, 12];
-      widths[sel.idx] = 22;
-      alphas[sel.idx] = 0.95;
-      alphas[0] = 0.55;
+      widths = [10, 11, 11];
+      widths[sel.idx] = 20;
+      alphas[sel.idx] = 0.94;
+      alphas[0] = 0.48;
     }
 
     let defs = GLOW_DEF, body = "";
