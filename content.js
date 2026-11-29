@@ -1262,7 +1262,7 @@
         if (pc === "k") bk++;
       }
     } else {
-      for (const el of b.querySelectorAll(".piece")) {
+      for (const el of (b.shadowRoot ? b.shadowRoot.querySelectorAll(".piece") : b.querySelectorAll(".piece"))) {
         const p = typeof el.className === "string" && el.className.match(/\b([wb])([pnbrqk])\b/);
         const sq = squareOf(el);
         if (!p || !sq) continue;
@@ -1287,7 +1287,8 @@
       const flipped = isBoardFlipped(b);
       hl = [...b.querySelectorAll("square.last-move")].map((el) => lichessSquareOf(el, br, flipped)).filter(Boolean);
     } else {
-      hl = [...b.querySelectorAll(".highlight")].map(squareOf).filter(Boolean);
+      const root = b.shadowRoot || b;
+      hl = [...root.querySelectorAll(".highlight")].map(squareOf).filter(Boolean);
     }
     if (hl.length !== 2) return null;
     for (const s of hl) {
@@ -2834,7 +2835,7 @@
       return;
     }
     observer = new MutationObserver(() => scheduleScan());
-    observer.observe(b, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"] });
+    observer.observe(b.shadowRoot || b, { subtree: true, childList: true, attributes: true, attributeFilter: ["class", "style"] });
     if (typeof ResizeObserver === "function") {
       resizeObs = new ResizeObserver(syncOverlayRect);
       resizeObs.observe(b);
