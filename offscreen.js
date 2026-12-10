@@ -1,28 +1,83 @@
-// EXM engine host: runs Stockfish 19 (full NNUE, single-threaded) for live analysis & batch game review.
-const ENGINE = "engine/stockfish-19-single.js";
-const EMIT_EVERY_MS = 350;
+// EXM v2.8 engine host: runs Stockfish 19 NNUE for live analysis & batch game review.
+// Supports readyok gating, crash auto-recovery, ucinewgame, configurable Hash/Threads,
+// position startpos moves (for repetition/50-move awareness), UCI_Chess960, and movetime caps.
+const ENGINE_SINGLE = "engine/stockfish-19-single.js";
+const ENGINE_THREADED = "engine/stockfish-19.js";
+const DEFAULT_EMIT_MS = 350;
+const DEFAULT_MIN_EMIT_DEPTH = 10;
 
-const worker = new Worker(ENGINE);
-const send = (cmd) => worker.postMessage(cmd);
-
+let worker = null;
+let engineReady = false;
 let current = null; // job being searched
-let pending = null; // live job waiting for current search to stop
+let pending = null; // live job waiting for current search to stop or engine to be ready
 let reviewQueue = null; // { id, tabId, depth, positions, index }
 let searching = false;
 let currentMultiPv = 3;
 let currentLimitElo = null;
+let currentHashMb = 128;
+let currentThreads = 1;
+let current960 = false;
+let crashCount = 0;
 
-send("uci");
-send("setoption name MultiPV value 3");
-send("setoption name Hash value 128");
-send("isready");
+function send(cmd) {
+  if (worker) worker.postMessage(cmd);
+}
 
-worker.onmessage = (e) => onLine(String(e.data));
+function spawnWorker() {
+  if (worker) {
+    try {
+      worker.terminate();
+    } catch {}
+  }
+  engineReady = false;
+  searching = false;
+  currentMultiPv = 3;
+  currentLimitElo = null;
+  current960 = false;
+
+  const useThreaded = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated && currentThreads > 1;
+  const engineUrl = useThreaded ? ENGINE_THREADED : ENGINE_SINGLE;
+  worker = new Worker(engineUrl);
+  worker.onmessage = (e) => onLine(String(e.data));
+  worker.onerror = () => {
+    crashCount++;
+    if (crashCount <= 5) {
+      const retryJob = current && !current.isReview ? current : pending;
+      current = null;
+      pending = retryJob || null;
+      spawnWorker();
+    }
+  };
+
+  send("uci");
+  send("setoption name MultiPV value 3");
+  send("setoption name Hash value " + currentHashMb);
+  if (useThreaded) {
+    send("setoption name Threads value " + currentThreads);
+  }
+  send("isready");
+}
+
+spawnWorker();
 
 function setMultiPv(n) {
   if (currentMultiPv === n) return;
   currentMultiPv = n;
   send("setoption name MultiPV value " + n);
+}
+
+function setHash(mb) {
+  const clamped = Math.max(16, Math.min(512, Math.round(Number(mb) || 128)));
+  if (currentHashMb === clamped) return;
+  currentHashMb = clamped;
+  send("setoption name Hash value " + clamped);
+}
+
+function setChess960(enabled) {
+  const flag = !!enabled;
+  if (current960 === flag) return;
+  current960 = flag;
+  send("setoption name UCI_Chess960 value " + (flag ? "true" : "false"));
 }
 
 function setEloLimit(elo) {
@@ -41,7 +96,11 @@ function setEloLimit(elo) {
 }
 
 function analyze(job) {
-  if (reviewQueue) {
+  // Don't let a background tab clobber an active tab's live search
+  if (searching && current && !current.isReview && current.priority === 1 && job.priority === 0 && current.tabId !== job.tabId) {
+    return;
+  }
+  if (!engineReady || reviewQueue) {
     pending = job;
     return;
   }
@@ -54,6 +113,23 @@ function analyze(job) {
   }
 }
 
+function stopForTab(tabId) {
+  if (pending && pending.tabId === tabId) pending = null;
+  if (searching && current && !current.isReview && current.tabId === tabId) {
+    send("stop");
+  }
+}
+
+function resetNewGame() {
+  if (!engineReady) return;
+  if (searching) {
+    send("stop");
+  }
+  send("ucinewgame");
+  send("isready");
+  engineReady = false;
+}
+
 function startReview(msg) {
   pending = null;
   reviewQueue = {
@@ -63,6 +139,7 @@ function startReview(msg) {
     positions: Array.isArray(msg.positions) ? msg.positions : [],
     index: 0,
   };
+  if (!engineReady) return;
   if (searching) {
     send("stop");
   } else {
@@ -123,14 +200,49 @@ function advanceReview() {
 }
 
 function start(job) {
+  if (!engineReady) {
+    pending = job;
+    return;
+  }
+  if (job.hashMb) setHash(job.hashMb);
+  setChess960(job.is960);
   setEloLimit(job.isReview ? null : job.elo || null);
-  current = { ...job, lines: [], depthSeen: 0, lastEmit: 0 };
+  current = {
+    ...job,
+    emitMs: job.emitMs || DEFAULT_EMIT_MS,
+    minEmitDepth: job.minEmitDepth || DEFAULT_MIN_EMIT_DEPTH,
+    lines: [],
+    depthSeen: 0,
+    lastEmit: 0,
+  };
   searching = true;
-  send("position fen " + job.fen);
-  send("go depth " + job.depth);
+  if (Array.isArray(job.moves) && job.moves.length > 0 && !job.isReview && !job.is960) {
+    send("position startpos moves " + job.moves.join(" "));
+  } else {
+    send("position fen " + job.fen);
+  }
+  if (job.movetime && !job.isReview) {
+    send(`go depth ${job.depth} movetime ${Math.max(120, Math.round(job.movetime))}`);
+  } else {
+    send("go depth " + job.depth);
+  }
 }
 
 function onLine(line) {
+  if (line === "readyok") {
+    engineReady = true;
+    crashCount = 0;
+    if (reviewQueue && !searching) {
+      advanceReview();
+    } else if (pending && !searching) {
+      const next = pending;
+      pending = null;
+      setMultiPv(3);
+      start(next);
+    }
+    return;
+  }
+
   if (line.startsWith("info") && line.includes(" pv ") && current) {
     if (line.includes("lowerbound") || line.includes("upperbound")) return;
     const depth = +(line.match(/ depth (\d+)/) || [])[1];
@@ -140,9 +252,9 @@ function onLine(line) {
     if (!score || !pv) return;
     current.lines[mpv - 1] = { depth, type: score[1], value: +score[2], pv: pv.trim().split(/\s+/) };
     current.depthSeen = Math.max(current.depthSeen, depth);
-    if (!current.isReview && current.depthSeen >= 10) {
+    if (!current.isReview && current.depthSeen >= current.minEmitDepth) {
       const now = Date.now();
-      if (now - current.lastEmit > EMIT_EVERY_MS) {
+      if (now - current.lastEmit > current.emitMs) {
         current.lastEmit = now;
         emit(current, false);
       }
@@ -216,6 +328,8 @@ function emitReviewProgress(queue, index, ply, fen, lines) {
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.target !== "exm-offscreen") return;
   if (msg.type === "analyze") analyze(msg);
+  else if (msg.type === "stop") stopForTab(msg.tabId);
+  else if (msg.type === "new-game") resetNewGame();
   else if (msg.type === "review-batch") startReview(msg);
   else if (msg.type === "review-cancel") cancelReview(msg.id);
 });

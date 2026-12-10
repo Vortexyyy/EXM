@@ -1065,7 +1065,14 @@
     autoPlayMinDepth: 14,
     soundFx: true,
     miniHud: false,
+    hashMb: 128,
+    ponder: false,
+    tablebase: true,
+    threatOnlyTactical: false,
+    drawAcceptCp: -300,
+    safeAssistMode: false,
     sessionStats: { wins: 0, losses: 0, draws: 0, lossStreak: 0 },
+    openingStats: {},
   };
 
   const THEMES = {
@@ -2153,10 +2160,66 @@
   }
 
   // ---------- auto-play, premoves & human-like move execution ----------
+  let animToken = 0;
+  let gameDragBias = Math.random() < 0.65 ? 0.85 : 0.2;
+  let sessionGameCount = 0;
 
-  // Organic bell-curved random in [0, 1] (clusters around center like real human reaction times)
+  // Track real user cursor passively so synthetic paths start from the actual pointer
+  document.addEventListener(
+    "pointermove",
+    (e) => {
+      if (e.isTrusted) lastCursorPt = { x: e.clientX, y: e.clientY };
+    },
+    { passive: true, capture: true }
+  );
+
+  // Stop background engine work when tab is hidden
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState !== "visible") {
+      cancelAutoPlay();
+      if (isContextAlive()) {
+        chrome.runtime.sendMessage({ type: "exm-stop" }).catch(() => {});
+      }
+    } else {
+      lastKey = "";
+      scheduleScan();
+    }
+  });
+
+  // Keyboard navigation in Game Review (ArrowLeft / ArrowRight, Shift for key moments)
+  document.addEventListener("keydown", (e) => {
+    if (activeTab !== "review" || !activeReview?.report || e.target?.matches?.("input,textarea,select")) return;
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    const plies = activeReview.report.plies;
+    if (!plies.length) return;
+    const cur = resolveCurrentReviewPly();
+    const dir = e.key === "ArrowRight" ? 1 : -1;
+    let next = cur + dir;
+    if (e.shiftKey) {
+      const keyClasses = new Set(["inaccuracy", "mistake", "blunder", "brilliant", "great"]);
+      while (next >= 1 && next <= plies.length && !keyClasses.has(plies[next - 1].cls)) {
+        next += dir;
+      }
+    }
+    next = Math.max(1, Math.min(plies.length, next));
+    if (next !== cur) {
+      e.preventDefault();
+      jumpToReviewPly(next);
+    }
+  });
+
+  // Organic bell-curved random in [0, 1]
   function humanRand() {
     return (Math.random() + Math.random() + Math.random()) / 3;
+  }
+
+  // Right-skewed log-normal-like random in [0, 1] (lots of quick moves, occasional long tanks)
+  function humanSkewRand() {
+    const u = Math.max(0.001, Math.random());
+    const v = Math.random();
+    const z = Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+    const val = Math.exp(z * 0.45 - 0.35);
+    return Math.max(0, Math.min(1, val / 2.2));
   }
 
   function squareToClientPoint(sq, flipped) {
@@ -2210,32 +2273,59 @@
     dispatchPointer("click", x, y, 0);
   }
 
-  function animateHumanPath(fromPt, toPt, durationMs, dragging, onDone) {
-    const steps = Math.max(6, Math.min(22, Math.round(durationMs / 14)));
-    // Slight perpendicular Bezier bow so the cursor curves naturally instead of a ruler-straight line
+  function animateHumanPath(fromPt, toPt, durationMs, dragging, onDone, token = animToken) {
+    const steps = Math.max(6, Math.min(24, Math.round(durationMs / 13)));
     const dx = toPt.x - fromPt.x;
     const dy = toPt.y - fromPt.y;
     const dist = Math.hypot(dx, dy) || 1;
-    const bow = (Math.random() - 0.5) * Math.min(55, dist * 0.24);
-    const cx = (fromPt.x + toPt.x) / 2 - (dy / dist) * bow;
-    const cy = (fromPt.y + toPt.y) / 2 + (dx / dist) * bow;
+    // Cubic Bezier with two independent perpendicular control offsets for organic hand arc
+    const bow1 = (Math.random() - 0.5) * Math.min(58, dist * 0.25);
+    const bow2 = (Math.random() - 0.5) * Math.min(48, dist * 0.2);
+    const c1x = fromPt.x + dx * 0.33 - (dy / dist) * bow1;
+    const c1y = fromPt.y + dy * 0.33 + (dx / dist) * bow1;
+    const c2x = fromPt.x + dx * 0.67 - (dy / dist) * bow2;
+    const c2y = fromPt.y + dy * 0.67 + (dx / dist) * bow2;
+    // Occasional slight overshoot (18% chance on longer moves)
+    const overshoot = !dragging && dist > 90 && Math.random() < 0.18 ? 4 + Math.random() * 6 : 0;
+    const endX = toPt.x + (overshoot ? (dx / dist) * overshoot : 0);
+    const endY = toPt.y + (overshoot ? (dy / dist) * overshoot : 0);
 
     let step = 0;
-    const stepMs = durationMs / steps;
+    const baseStepMs = durationMs / steps;
     const tick = () => {
-      if (!board || !board.isConnected) return;
+      if (token !== animToken || !board || !board.isConnected) return;
       step++;
       const t = Math.min(1, step / steps);
       // Smooth ease-in-out cubic
       const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
       const inv = 1 - e;
-      const x = inv * inv * fromPt.x + 2 * inv * e * cx + e * e * toPt.x;
-      const y = inv * inv * fromPt.y + 2 * inv * e * cy + e * e * toPt.y;
+      const jx = step < steps ? (Math.random() - 0.5) * 1.4 : 0;
+      const jy = step < steps ? (Math.random() - 0.5) * 1.4 : 0;
+      const x =
+        inv * inv * inv * fromPt.x +
+        3 * inv * inv * e * c1x +
+        3 * inv * e * e * c2x +
+        e * e * e * endX +
+        jx;
+      const y =
+        inv * inv * inv * fromPt.y +
+        3 * inv * inv * e * c1y +
+        3 * inv * e * e * c2y +
+        e * e * e * endY +
+        jy;
       const btns = dragging ? 1 : 0;
       dispatchPointer("pointermove", x, y, btns);
       dispatchPointer("mousemove", x, y, btns);
       if (step < steps) {
-        setTimeout(tick, stepMs);
+        const jitterMs = Math.max(6, baseStepMs * (0.82 + Math.random() * 0.36));
+        setTimeout(tick, jitterMs);
+      } else if (overshoot) {
+        setTimeout(() => {
+          if (token !== animToken || !board || !board.isConnected) return;
+          dispatchPointer("pointermove", toPt.x, toPt.y, btns);
+          dispatchPointer("mousemove", toPt.x, toPt.y, btns);
+          onDone();
+        }, 18 + Math.floor(Math.random() * 24));
       } else {
         onDone();
       }
@@ -2243,12 +2333,17 @@
     tick();
   }
 
-  function handlePromotionClick(promo, side) {
+  function handlePromotionClick(promo, side, placementBefore = "") {
     if (!promo) return;
     const cls = (side === "b" ? "b" : "w") + promo.toLowerCase();
     const roleMap = { q: "queen", r: "rook", b: "bishop", n: "knight" };
     let tries = 0;
     const poll = () => {
+      // Stop polling early if auto-queen already completed the move
+      if (placementBefore && board) {
+        const curGrid = readGrid(board);
+        if (curGrid && placementOf(curGrid) !== placementBefore) return;
+      }
       let promoEl = null;
       if (IS_LICHESS) {
         const role = roleMap[promo.toLowerCase()] || "queen";
@@ -2270,7 +2365,10 @@
   }
 
   function executeUciMove(uci) {
+    if (S.safeAssistMode) return false;
     if (!board || !ctx || !uci || uci.length < 4) return false;
+    const expectedPlacement = ctx.fen.split(" ")[0];
+    const token = ++animToken;
     const fromSq = uci.slice(0, 2);
     const toSq = uci.slice(2, 4);
     const promo = uci[4] || "";
@@ -2283,48 +2381,55 @@
       dispatchBoardClick(p1.x, p1.y);
       const gapMs = 60 + Math.floor(Math.random() * 65);
       setTimeout(() => {
-        if (!board || !board.isConnected) return;
+        if (token !== animToken || !board || !board.isConnected) return;
+        if (ctx?.fen.split(" ")[0] !== expectedPlacement) return;
         dispatchBoardClick(p2.x, p2.y);
-        handlePromotionClick(promo, mySide);
+        handlePromotionClick(promo, mySide, expectedPlacement);
       }, gapMs);
       return true;
     }
 
-    // Human-like execution: approach source square -> brief hover -> mix of drag (65%) or click-move-click (35%)
+    // Fitts's Law distance-scaled mouse speed + per-game drag/click consistency
     const startPt = lastCursorPt || {
       x: p1.x + (Math.random() - 0.5) * 90,
       y: p1.y + (Math.random() - 0.5) * 90,
     };
-    const approachMs = 75 + Math.floor(humanRand() * 95);
-    const moveMs = 110 + Math.floor(humanRand() * 145);
-    const useDrag = Math.random() < 0.65;
+    const approachDist = Math.hypot(p1.x - startPt.x, p1.y - startPt.y);
+    const moveDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    const approachMs = Math.round(55 + Math.log2(approachDist + 16) * 14 + humanRand() * 55);
+    const moveMs = Math.round(75 + Math.log2(moveDist + 16) * 20 + humanRand() * 75);
+    const useDrag = Math.random() < gameDragBias;
 
     animateHumanPath(startPt, p1, approachMs, false, () => {
-      const hoverPause = 30 + Math.floor(Math.random() * 65);
+      const hoverPause = 28 + Math.floor(Math.random() * 62);
       setTimeout(() => {
-        if (!board || !board.isConnected) return;
+        if (token !== animToken || !board || !board.isConnected) return;
+        if (ctx?.fen.split(" ")[0] !== expectedPlacement) return;
         if (useDrag) {
           dispatchPointer("pointerdown", p1.x, p1.y, 1);
           dispatchPointer("mousedown", p1.x, p1.y, 1);
           animateHumanPath(p1, p2, moveMs, true, () => {
+            if (token !== animToken || !board || !board.isConnected) return;
+            if (ctx?.fen.split(" ")[0] !== expectedPlacement) return;
             dispatchPointer("pointerup", p2.x, p2.y, 0);
             dispatchPointer("mouseup", p2.x, p2.y, 0);
             dispatchPointer("click", p2.x, p2.y, 0);
-            handlePromotionClick(promo, mySide);
-          });
+            handlePromotionClick(promo, mySide, expectedPlacement);
+          }, token);
         } else {
           dispatchBoardClick(p1.x, p1.y);
           animateHumanPath(p1, p2, moveMs, false, () => {
             const settlePause = 20 + Math.floor(Math.random() * 45);
             setTimeout(() => {
-              if (!board || !board.isConnected) return;
+              if (token !== animToken || !board || !board.isConnected) return;
+              if (ctx?.fen.split(" ")[0] !== expectedPlacement) return;
               dispatchBoardClick(p2.x, p2.y);
-              handlePromotionClick(promo, mySide);
+              handlePromotionClick(promo, mySide, expectedPlacement);
             }, settlePause);
-          });
+          }, token);
         }
       }, hoverPause);
-    });
+    }, token);
     return true;
   }
 
@@ -2342,6 +2447,7 @@
   }
 
   function cancelAutoPlay() {
+    animToken++;
     if (autoPlayTimer) {
       clearTimeout(autoPlayTimer);
       autoPlayTimer = null;
@@ -2452,7 +2558,9 @@
     if (S.autoBrain || S.autoPlayPaceSync) {
       const target = S.autoBrain ? computeAutoBrainPlan(lastLines, ctx?.hi, ctx?.grid) : activePaceTarget;
       const spread = Math.max(0.2, target.max - target.min);
-      let targetSec = target.min + humanRand() * spread;
+      // Right-skewed timing + slight session fatigue variance after 10+ games
+      const fatigueScale = 1 + Math.min(0.18, Math.max(0, sessionGameCount - 8) * 0.015);
+      let targetSec = (target.min + humanSkewRand() * spread) * fatigueScale;
       if (S.autoPlayHumanMouse && target.max > 1.5 && Math.random() < 0.12) {
         targetSec += 0.4 + humanRand() * 1.0;
       }
@@ -2868,32 +2976,51 @@
 
   function recordLiveTransition(placement) {
     if (placement === START_PLACEMENT) {
+      if (liveHistory.length > 0) {
+        sessionGameCount++;
+        gameDragBias = Math.random() < 0.65 ? 0.85 : 0.2;
+        turnCache.clear();
+        if (isContextAlive()) {
+          chrome.runtime.sendMessage({ type: "exm-new-game" }).catch(() => {});
+        }
+      }
       liveState = startState();
       liveHistory = [];
       return;
     }
-    if (!liveState || placement === placementOf(liveState.grid)) return;
-    const legal1 = genLegalMoves(liveState);
-    for (const mv1 of legal1) {
-      const nxt1 = applyMoveToState(liveState, mv1);
-      if (placementOf(nxt1.grid) === placement) {
-        pushLivePly(liveState, mv1, nxt1, legal1);
-        liveState = nxt1;
-        return;
-      }
-    }
-    // Instant bot/premove reply can advance 2 plies inside the 120ms scan debounce
-    for (const mv1 of legal1) {
-      const nxt1 = applyMoveToState(liveState, mv1);
-      const legal2 = genLegalMoves(nxt1);
-      for (const mv2 of legal2) {
-        const nxt2 = applyMoveToState(nxt1, mv2);
-        if (placementOf(nxt2.grid) === placement) {
+    if (liveState && placement === placementOf(liveState.grid)) return;
+    if (liveState) {
+      const legal1 = genLegalMoves(liveState);
+      for (const mv1 of legal1) {
+        const nxt1 = applyMoveToState(liveState, mv1);
+        if (placementOf(nxt1.grid) === placement) {
           pushLivePly(liveState, mv1, nxt1, legal1);
-          pushLivePly(nxt1, mv2, nxt2, legal2);
-          liveState = nxt2;
+          liveState = nxt1;
           return;
         }
+      }
+      // Instant bot/premove reply can advance 2 plies inside the 120ms scan debounce
+      for (const mv1 of legal1) {
+        const nxt1 = applyMoveToState(liveState, mv1);
+        const legal2 = genLegalMoves(nxt1);
+        for (const mv2 of legal2) {
+          const nxt2 = applyMoveToState(nxt1, mv2);
+          if (placementOf(nxt2.grid) === placement) {
+            pushLivePly(liveState, mv1, nxt1, legal1);
+            pushLivePly(nxt1, mv2, nxt2, legal2);
+            liveState = nxt2;
+            return;
+          }
+        }
+      }
+    }
+    // Fallback: resync liveState from DOM move list (handles mid-game reload or 3+ ply jumps)
+    const domPlies = scrapeGameFromDom();
+    if (domPlies && domPlies.length) {
+      const lastDom = domPlies[domPlies.length - 1];
+      if (lastDom.placementAfter === placement) {
+        liveHistory = domPlies;
+        liveState = lastDom.stAfter;
       }
     }
   }
@@ -2924,7 +3051,14 @@
       if (!(flippedTurn === "w" ? bChk : wChk)) turn = flippedTurn;
     }
 
-    const fen = `${placement} ${turn} ${castling(grid)} ${enPassant(hi, turn)} 0 1`;
+    const liveSynced = !!(liveState && placementOf(liveState.grid) === placement && liveState.turn === turn);
+    const castlingStr = liveSynced ? liveState.castling || "-" : castling(grid);
+    const epStr = liveSynced ? liveState.ep || "-" : enPassant(hi, turn);
+    const halfmove = liveSynced ? liveState.half : 0;
+    const fullmove = liveSynced ? liveState.full : 1;
+    const fen = `${placement} ${turn} ${castlingStr} ${epStr} ${halfmove} ${fullmove}`;
+    const moveHistory = liveSynced && liveHistory.length ? liveHistory.map((p) => p.uci) : null;
+    const is960 = /chess960|960/i.test(location.href);
     const myClock = S.autoTurbo ? readMyClockSeconds() : null;
     let effDepth = S.depth;
     if (S.limitElo) {
@@ -2935,8 +3069,20 @@
     if (pieceCount <= 7 && (myClock == null || myClock >= 25)) {
       effDepth = Math.min(30, effDepth + 4); // Endgame Mate-Finder Boost
     }
-    if (myClock != null && myClock < 10) effDepth = Math.min(effDepth, 9);
-    else if (myClock != null && myClock < 25) effDepth = Math.min(effDepth, 12);
+    let movetime = null;
+    let emitMs = 350;
+    let minEmitDepth = 10;
+    if (myClock != null && myClock < 10) {
+      effDepth = Math.min(effDepth, 9);
+      movetime = Math.max(180, Math.round(myClock * 45));
+      emitMs = 95;
+      minEmitDepth = 6;
+    } else if (myClock != null && myClock < 25) {
+      effDepth = Math.min(effDepth, 12);
+      movetime = 650;
+      emitMs = 150;
+      minEmitDepth = 8;
+    }
 
     const effElo = S.limitElo ? S.targetElo : null;
     const key = `${fen}|${flipped}|${effDepth}|${effElo}|${S.onlyMyTurn}|${S.humanize}|${S.blunderRate}|${S.style}|${S.threatArrow}`;
@@ -2992,7 +3138,24 @@
     latestId = ++reqId;
     setStatus(myClock != null && myClock < 25 ? `turbo d${effDepth}…` : "thinking…", "think");
     try {
-      chrome.runtime.sendMessage({ type: "exm-analyze", id: latestId, fen, depth: effDepth, elo: effElo }).catch(onDeadContext);
+      chrome.runtime
+        .sendMessage({
+          type: "exm-analyze",
+          id: latestId,
+          fen,
+          moves: moveHistory,
+          depth: effDepth,
+          movetime,
+          elo: effElo,
+          hashMb: S.hashMb || 128,
+          is960,
+          emitMs,
+          minEmitDepth,
+        })
+        .catch(onDeadContext);
+      if (S.tablebase && pieceCount <= 7 && !is960) {
+        chrome.runtime.sendMessage({ type: "exm-tablebase", id: latestId, fen }).catch(() => {});
+      }
     } catch (e) {
       onDeadContext(e);
     }
@@ -3524,7 +3687,8 @@
           if (S.autoAcceptDraw && !bossHidden) {
           const mine = ctx.flipped ? "b" : "w";
           const myCp = mine === "w" ? lastEvalCpWhite : -lastEvalCpWhite;
-          if (myCp <= -300) {
+          const threshold = Number.isFinite(Number(S.drawAcceptCp)) ? Number(S.drawAcceptCp) : -300;
+          if (myCp <= threshold) {
             const drawBtn = IS_LICHESS
               ? document.querySelector(".offer-draw.active, .rcontrols button.draw-yes")
               : document.querySelector('[data-cy="draw-offer-accept-button"], button[aria-label*="Accept Draw"]');

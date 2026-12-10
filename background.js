@@ -1,7 +1,10 @@
-// EXM background: owns the offscreen document (Stockfish 17.1 live & local ad-free game review) + optional Chessigma export.
+// EXM v2.8 background: owns the offscreen document (Stockfish 19 live & local ad-free game review),
+// tab lifecycle/isolation, optional Syzygy tablebase lookup, and optional Chessigma export.
 const OFFSCREEN_URL = "offscreen.html";
 const CHESSIGMA_API = "https://www.chessigma.com/public-api/v1";
+const TABLEBASE_API = "https://tablebase.lichess.ovh/standard";
 let creating = null;
+let activeChessTabId = null;
 
 async function hasOffscreen() {
   if (chrome.runtime.getContexts) {
@@ -18,7 +21,7 @@ async function ensureOffscreen() {
       .createDocument({
         url: OFFSCREEN_URL,
         reasons: ["WORKERS"],
-        justification: "Run the Stockfish engine in a Web Worker",
+        justification: "Run the Stockfish 19 engine in a Web Worker",
       })
       .finally(() => (creating = null));
   }
@@ -56,9 +59,37 @@ async function openOnChessigma(tabId, pgn) {
   }
 }
 
+async function queryTablebase(tabId, id, fen) {
+  try {
+    const res = await fetch(`${TABLEBASE_API}?fen=${encodeURIComponent(fen)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    chrome.tabs.sendMessage(tabId, { type: "exm-tablebase-result", id, fen, data }).catch(() => {});
+  } catch (e) {
+    chrome.tabs.sendMessage(tabId, { type: "exm-tablebase-result", id, fen, error: String(e?.message || e) }).catch(() => {});
+  }
+}
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  if (activeChessTabId === tabId) activeChessTabId = null;
+  hasOffscreen()
+    .then((exists) => {
+      if (exists) {
+        sendToOffscreen({ target: "exm-offscreen", type: "stop", tabId }).catch(() => {});
+      }
+    })
+    .catch(() => {});
+});
+
+chrome.tabs.onActivated.addListener(({ tabId }) => {
+  activeChessTabId = tabId;
+});
+
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type === "exm-analyze" && sender.tab) {
     const tabId = sender.tab.id;
+    const isActive = sender.tab.active || activeChessTabId === tabId;
+    if (isActive) activeChessTabId = tabId;
     ensureOffscreen()
       .then(() =>
         sendToOffscreen({
@@ -66,14 +97,36 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
           type: "analyze",
           id: msg.id,
           fen: msg.fen,
+          moves: Array.isArray(msg.moves) ? msg.moves : null,
           depth: msg.depth,
+          movetime: msg.movetime || null,
           elo: msg.elo || null,
+          hashMb: msg.hashMb || null,
+          threads: msg.threads || null,
+          is960: !!msg.is960,
+          emitMs: msg.emitMs || null,
+          minEmitDepth: msg.minEmitDepth || null,
+          priority: isActive ? 1 : 0,
           tabId,
         })
       )
       .catch((e) =>
         chrome.tabs.sendMessage(tabId, { type: "exm-update", id: msg.id, error: String(e) }).catch(() => {})
       );
+  } else if (msg?.type === "exm-stop" && sender.tab) {
+    hasOffscreen()
+      .then((exists) => {
+        if (exists) sendToOffscreen({ target: "exm-offscreen", type: "stop", tabId: sender.tab.id }).catch(() => {});
+      })
+      .catch(() => {});
+  } else if (msg?.type === "exm-new-game" && sender.tab) {
+    hasOffscreen()
+      .then((exists) => {
+        if (exists) sendToOffscreen({ target: "exm-offscreen", type: "new-game", tabId: sender.tab.id }).catch(() => {});
+      })
+      .catch(() => {});
+  } else if (msg?.type === "exm-tablebase" && sender.tab) {
+    queryTablebase(sender.tab.id, msg.id, msg.fen);
   } else if (msg?.type === "exm-review" && sender.tab) {
     const tabId = sender.tab.id;
     ensureOffscreen()

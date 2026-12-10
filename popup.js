@@ -29,6 +29,9 @@ const DEFAULTS = {
   autoPlayDelayMax: 1800,
   autoPlayMinDepth: 14,
   soundFx: true,
+  hashMb: 128,
+  tablebase: true,
+  safeAssistMode: false,
   profilePreset: "master",
 };
 
@@ -147,6 +150,8 @@ const toggles = [
   "autoAcceptDraw",
   "autoPlayPaceSync",
   "soundFx",
+  "tablebase",
+  "safeAssistMode",
 ];
 
 function applyPopupTheme(key) {
@@ -203,12 +208,6 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
 
   const presetSel = document.getElementById("profilePreset");
   presetSel.value = s.profilePreset || "master";
-  presetSel.addEventListener("change", () => {
-    const p = PRESETS[presetSel.value];
-    if (p) {
-      chrome.storage.local.set({ ...p, profilePreset: presetSel.value }).then(() => location.reload());
-    }
-  });
 
   const themeSel = document.getElementById("theme");
   themeSel.value = s.theme || "obsidian";
@@ -218,6 +217,12 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
     chrome.storage.local.set({ theme: themeSel.value });
   });
 
+  const hashSel = document.getElementById("hashMb");
+  if (hashSel) {
+    hashSel.value = String(s.hashMb || 128);
+    hashSel.addEventListener("change", () => chrome.storage.local.set({ hashMb: +hashSel.value }));
+  }
+
   const styleSel = document.getElementById("style");
   styleSel.value = s.style || "balanced";
   styleSel.addEventListener("change", () => chrome.storage.local.set({ style: styleSel.value }));
@@ -225,13 +230,30 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   const trapSel = document.getElementById("openingTrap");
   const customWrap = document.getElementById("customTrapWrap");
   const customTa = document.getElementById("customTrapPgn");
+  const customStatus = document.getElementById("customTrapStatus");
+  const validateCustomPgn = (txt) => {
+    if (!customStatus) return;
+    const clean = (txt || "").replace(/\{[^}]*\}/g, " ").replace(/\d+\.+/g, " ").trim();
+    if (!clean) {
+      customStatus.textContent = "Paste SAN moves (e.g. 1. e4 e5 2. Nf3 Nc6)";
+      return;
+    }
+    const tokens = clean.split(/\s+/).filter((t) => !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(t));
+    const sanRe = /^(O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](=[QRBN])?[+#]?)$/;
+    const bad = tokens.filter((t) => !sanRe.test(t));
+    customStatus.textContent = bad.length
+      ? `Warning: unrecognized token "${bad[0]}"`
+      : `Loaded ${tokens.length} half-moves ✓`;
+  };
   trapSel.value = s.openingTrap || "none";
   customTa.value = s.customTrapPgn || "";
+  validateCustomPgn(customTa.value);
   customWrap.style.display = trapSel.value === "custom" ? "block" : "none";
   trapSel.addEventListener("change", () => {
     customWrap.style.display = trapSel.value === "custom" ? "block" : "none";
     chrome.storage.local.set({ openingTrap: trapSel.value });
   });
+  customTa.addEventListener("input", () => validateCustomPgn(customTa.value));
   customTa.addEventListener("change", () => chrome.storage.local.set({ customTrapPgn: customTa.value }));
 
   const syncDimStates = () => {
@@ -328,6 +350,47 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
 
   syncDimStates();
 
+  const hydrateControls = (cfg) => {
+    if (cfg.theme) {
+      themeSel.value = cfg.theme;
+      applyPopupTheme(cfg.theme);
+    }
+    if (cfg.style) styleSel.value = cfg.style;
+    if (cfg.hashMb && hashSel) hashSel.value = String(cfg.hashMb);
+    for (const id of toggles) {
+      if (id in cfg) {
+        const el = document.getElementById(id);
+        if (el) el.checked = !!cfg[id];
+      }
+    }
+    if ("depth" in cfg) { range.value = cfg.depth; show(); }
+    if ("blunderRate" in cfg) { bRange.value = cfg.blunderRate; showB(); }
+    if ("targetElo" in cfg) { eRange.value = cfg.targetElo; showE(); }
+    if ("autoPlayMinDepth" in cfg) { apDepth.value = cfg.autoPlayMinDepth; showApDepth(); }
+    if ("autoPlayDelayMin" in cfg) { apMin.value = cfg.autoPlayDelayMin; showApDelay(); }
+    if ("autoPlayDelayMax" in cfg) { apMax.value = cfg.autoPlayDelayMax; showApDelay(); }
+    syncDimStates();
+  };
+
+  // Apply preset in-place without flashing/reloading the popup
+  presetSel.addEventListener("change", () => {
+    const p = PRESETS[presetSel.value];
+    if (p) {
+      const next = { ...p, profilePreset: presetSel.value };
+      chrome.storage.local.set(next);
+      hydrateControls(next);
+    }
+  });
+
+  const cfgStatus = document.getElementById("cfgStatus");
+  const showCfgStatus = (msg) => {
+    if (!cfgStatus) return;
+    cfgStatus.textContent = msg;
+    setTimeout(() => {
+      if (cfgStatus.textContent === msg) cfgStatus.textContent = "";
+    }, 3000);
+  };
+
   document.getElementById("exportCfgBtn")?.addEventListener("click", async () => {
     const all = await chrome.storage.local.get(null);
     const blob = new Blob([JSON.stringify(all, null, 2)], { type: "application/json" });
@@ -337,6 +400,7 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
     a.download = "exm-config.json";
     a.click();
     URL.revokeObjectURL(url);
+    showCfgStatus("Config exported ✓");
   });
 
   const importInput = document.getElementById("importCfgFile");
@@ -346,10 +410,25 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      if (parsed && typeof parsed === "object") {
-        await chrome.storage.local.set(parsed);
-        location.reload();
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        showCfgStatus("Invalid config file");
+        return;
       }
-    } catch {}
+      // Whitelist keys against DEFAULTS + safe known keys
+      const allowed = new Set([...Object.keys(DEFAULTS), "panelPos", "miniHud", "sessionStats", "openingStats", "drawAcceptCp", "threatOnlyTactical"]);
+      const clean = {};
+      for (const [k, v] of Object.entries(parsed)) {
+        if (allowed.has(k)) clean[k] = v;
+      }
+      if (!Object.keys(clean).length) {
+        showCfgStatus("No valid EXM settings found");
+        return;
+      }
+      await chrome.storage.local.set(clean);
+      hydrateControls(clean);
+      showCfgStatus(`Imported ${Object.keys(clean).length} settings ✓`);
+    } catch {
+      showCfgStatus("Failed to parse JSON");
+    }
   });
 });

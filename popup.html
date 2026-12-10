@@ -308,7 +308,7 @@
       </div>
       <div class="master-wrap">
         <button id="popoutBtn" title="Open in separate window (hidden when sharing only the game tab)" style="all:unset;cursor:pointer;font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--text)">Pop-out</button>
-        <span class="ver-pill">v2.7</span>
+        <span class="ver-pill">v2.8</span>
         <input type="checkbox" id="enabled" title="Master Enable" />
       </div>
     </header>
@@ -373,6 +373,7 @@
           </label>
           <div id="customTrapWrap" style="display:none;margin-top:6px">
             <textarea id="customTrapPgn" placeholder="Paste custom opening lines (e.g. 1. e4 e5 2. Nf3 Nc6 3. Bb5 a6)" style="width:100%;height:50px;background:var(--bg);color:var(--text);border:1px solid var(--border-strong);border-radius:7px;padding:6px;font:11px/1.3 monospace;resize:vertical;outline:none"></textarea>
+            <small class="slider-note" id="customTrapStatus"></small>
           </div>
         </div>
 
@@ -427,6 +428,13 @@
 
         <div class="card" id="autoPlayGroup">
           <div class="card-title">Timing &amp; Realism</div>
+          <label class="row">
+            <div class="row-info">
+              <span>Safe Assist Mode</span>
+              <small>Arrows &amp; pace only — blocks all synthetic clicks</small>
+            </div>
+            <input type="checkbox" id="safeAssistMode" />
+          </label>
           <label class="row">
             <div class="row-info">
               <span>Auto Brain (Smart Limiter)</span>
@@ -530,12 +538,31 @@
         </div>
 
         <div class="card">
-          <div class="card-title">Search Depth</div>
+          <div class="card-title">Search Depth &amp; Engine</div>
           <div class="slider-block">
             <div class="slider-hd"><span>Live search depth</span><b id="dv"></b></div>
             <input type="range" id="depth" min="8" max="30" step="1" />
             <small class="slider-note" id="dn"></small>
           </div>
+          <label class="row" style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.05)">
+            <div class="row-info">
+              <span>Hash Table Size</span>
+              <small>Higher hash improves transposition hits</small>
+            </div>
+            <select id="hashMb">
+              <option value="64">64 MB</option>
+              <option value="128">128 MB</option>
+              <option value="256">256 MB</option>
+              <option value="512">512 MB</option>
+            </select>
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>Syzygy Tablebase (&le;7 pcs)</span>
+              <small>Optional Lichess endgame lookup</small>
+            </div>
+            <input type="checkbox" id="tablebase" />
+          </label>
           <small class="slider-note" style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.05)">
             Game Review runs locally with <b>Stockfish 19</b> (zero ads, instant cache)
           </small>
@@ -547,6 +574,7 @@
             <button id="exportCfgBtn" style="all:unset;cursor:pointer;flex:1;text-align:center;padding:7px;border-radius:7px;background:var(--bg);border:1px solid var(--border-strong);font-size:11.5px;font-weight:700">Export JSON</button>
             <button id="importCfgBtn" style="all:unset;cursor:pointer;flex:1;text-align:center;padding:7px;border-radius:7px;background:var(--bg);border:1px solid var(--border-strong);font-size:11.5px;font-weight:700">Import JSON</button>
           </div>
+          <small class="slider-note" id="cfgStatus" style="margin-top:6px"></small>
           <input type="file" id="importCfgFile" accept=".json,application/json" style="display:none" />
         </div>
       </section>
