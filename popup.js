@@ -34,6 +34,8 @@ const DEFAULTS = {
   showTelemetry: true,
   multiPv: 3,
   spaceToPlay: true,
+  autoMatchElo: true,
+  myElo: 1800,
   hashMb: 128,
   tablebase: true,
   safeAssistMode: false,
@@ -157,6 +159,7 @@ const toggles = [
   "soundFx",
   "showTelemetry",
   "spaceToPlay",
+  "autoMatchElo",
   "tablebase",
   "safeAssistMode",
 ];
@@ -171,6 +174,50 @@ function applyPopupTheme(key) {
   r.setProperty("--accent-soft", t.accentSoft);
   r.setProperty("--text", t.text);
   r.setProperty("--muted", t.muted);
+}
+
+function computeEloMatchedConfig(elo) {
+  const e = Math.max(600, Math.min(2600, Math.round(Number(elo) || 1800)));
+  if (e < 1000) {
+    return {
+      limitElo: true, targetElo: Math.max(1320, e + 150), depth: 12, humanize: true, blunderRate: 35,
+      autoPlayMinDepth: 10, autoBrain: true, timeFix: false, autoPlayHumanMouse: true, autoPremove: false, multiPv: 3,
+      note: `${e} Club · d12 · 35% humanize · gentle pace`,
+    };
+  }
+  if (e < 1400) {
+    return {
+      limitElo: true, targetElo: Math.max(1350, e + 130), depth: 14, humanize: true, blunderRate: 28,
+      autoPlayMinDepth: 11, autoBrain: true, timeFix: true, autoPlayHumanMouse: true, autoPremove: false, multiPv: 3,
+      note: `${e} Intermediate · Target ~${Math.max(1350, e + 130)} · d14 · 28% humanize`,
+    };
+  }
+  if (e < 1700) {
+    return {
+      limitElo: true, targetElo: e + 130, depth: 16, humanize: true, blunderRate: 22,
+      autoPlayMinDepth: 12, autoBrain: true, timeFix: true, autoPlayHumanMouse: true, autoPremove: false, multiPv: 3,
+      note: `${e} Advanced · Target ~${e + 130} · d16 · 22% humanize`,
+    };
+  }
+  if (e < 2000) {
+    return {
+      limitElo: true, targetElo: e + 120, depth: 18, humanize: true, blunderRate: 18,
+      autoPlayMinDepth: 13, autoBrain: true, timeFix: true, autoPlayHumanMouse: true, autoPremove: false, multiPv: 3,
+      note: `${e} League · Target ~${e + 120} · d18 · 18% humanize (natural ~89% acc)`,
+    };
+  }
+  if (e < 2300) {
+    return {
+      limitElo: true, targetElo: e + 100, depth: 20, humanize: true, blunderRate: 12,
+      autoPlayMinDepth: 14, autoBrain: true, timeFix: true, autoPlayHumanMouse: true, autoPremove: true, multiPv: 3,
+      note: `${e} Expert · Target ~${e + 100} · d20 · 12% humanize`,
+    };
+  }
+  return {
+    limitElo: false, targetElo: 2800, depth: 22, humanize: true, blunderRate: 8,
+    autoPlayMinDepth: 15, autoBrain: true, timeFix: true, autoPlayHumanMouse: true, autoPremove: true, multiPv: 3,
+    note: `${e}+ Master · Full Stockfish 19 · d22 · 8% humanize`,
+  };
 }
 
 function depthNote(d) {
@@ -411,6 +458,35 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
       hydrateControls(next);
     }
   });
+
+  // Dynamic Elo Auto-Match slider
+  const myEloRange = document.getElementById("myElo");
+  const myEloCheck = document.getElementById("autoMatchElo");
+  const applyEloMatch = (saveIt) => {
+    const val = +(myEloRange?.value || 1800);
+    const prof = computeEloMatchedConfig(val);
+    const vEl = document.getElementById("myEloV");
+    const nEl = document.getElementById("myEloNote");
+    const grp = document.getElementById("myEloGroup");
+    if (vEl) vEl.textContent = val + " Elo";
+    if (nEl) nEl.textContent = prof.note;
+    if (grp) grp.style.opacity = myEloCheck?.checked ? "1" : "0.45";
+    if (saveIt && myEloCheck?.checked) {
+      const { note, ...cfg } = prof;
+      const patch = { ...cfg, myElo: val, autoMatchElo: true };
+      chrome.storage.local.set(patch);
+      hydrateControls(patch);
+    } else if (saveIt) {
+      chrome.storage.local.set({ myElo: val, autoMatchElo: false });
+    }
+  };
+  if (myEloRange) {
+    myEloRange.value = s.myElo ?? 1800;
+    applyEloMatch(false);
+    myEloRange.addEventListener("input", () => applyEloMatch(false));
+    myEloRange.addEventListener("change", () => applyEloMatch(true));
+  }
+  myEloCheck?.addEventListener("change", () => applyEloMatch(true));
 
   const cfgStatus = document.getElementById("cfgStatus");
   const showCfgStatus = (msg) => {

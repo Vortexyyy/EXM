@@ -323,8 +323,20 @@
       <!-- OVERLAY TAB -->
       <section class="pane active" id="pane-general">
         <div class="card">
-          <div class="card-title">Config Profile</div>
+          <div class="card-title">Config Profile &amp; Elo Auto-Match</div>
           <label class="row">
+            <div class="row-info">
+              <span>Auto-Match to My Elo</span>
+              <small>Auto-tunes depth, humanizer &amp; target Elo to your league</small>
+            </div>
+            <input type="checkbox" id="autoMatchElo" />
+          </label>
+          <div class="slider-block" id="myEloGroup">
+            <div class="slider-hd"><span>My Elo League</span><b id="myEloV"></b></div>
+            <input type="range" id="myElo" min="600" max="2600" step="50" />
+            <small class="slider-note" id="myEloNote"></small>
+          </div>
+          <label class="row" style="margin-top:4px">
             <div class="row-info">
               <span>Preset</span>
               <small>One-click tuning or your Master Configs</small>

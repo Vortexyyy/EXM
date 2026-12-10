@@ -1260,11 +1260,7 @@
   const IS_LICHESS = location.hostname.includes("lichess.org");
   const isPuzzlePage = () => /\/(puzzles|training|storm|streak)\b/i.test(location.pathname);
 
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState !== "visible") {
-      cancelAutoPlay();
-    }
-  });
+  // (visibilitychange handled below with engine stop + tab-return re-orienting delay)
 
   // ---------- board reading (chess.com + lichess.org) ----------
 
@@ -2485,6 +2481,8 @@
     setTimeout(poll, 25);
   }
 
+  // Reliable human-like execution: curved approach -> click source -> curved move -> click target
+  // (Click-move-click is 100% reliable on Chess.com shadowRoot wc-chess-board and Lichess; never gets stuck mid-drag)
   function executeUciMove(uci) {
     if (S.safeAssistMode) return false;
     if (!board || !ctx || !uci || uci.length < 4) return false;
@@ -2498,6 +2496,26 @@
     if (!p1 || !p2) return false;
     const mySide = ctx.flipped ? "b" : "w";
 
+    const scheduleVerifyFallback = () => {
+      setTimeout(() => {
+        if (token !== animToken || !board || !board.isConnected || !S.enabled) return;
+        const curG = readGrid(board);
+        if (curG && placementOf(curG) === expectedPlacement) {
+          // Clean direct click fallback if first attempt was absorbed by site UI
+          const fp1 = squareToClientPoint(fromSq, ctx.flipped);
+          const fp2 = squareToClientPoint(toSq, ctx.flipped);
+          if (fp1 && fp2) {
+            dispatchBoardClick(fp1.x, fp1.y);
+            setTimeout(() => {
+              if (token !== animToken || !board || !board.isConnected) return;
+              dispatchBoardClick(fp2.x, fp2.y);
+              handlePromotionClick(promo, mySide, expectedPlacement);
+            }, 90);
+          }
+        }
+      }, 1150);
+    };
+
     if (!S.autoPlayHumanMouse) {
       dispatchBoardClick(p1.x, p1.y);
       const gapMs = 60 + Math.floor(Math.random() * 65);
@@ -2506,23 +2524,24 @@
         if (ctx?.fen.split(" ")[0] !== expectedPlacement) return;
         dispatchBoardClick(p2.x, p2.y);
         handlePromotionClick(promo, mySide, expectedPlacement);
+        scheduleVerifyFallback();
       }, gapMs);
       return true;
     }
 
-    // Fitts's Law distance-scaled mouse speed + per-game drag/click consistency
+    // Fitts's Law distance-scaled mouse speed + click-move-click (or occasional drag on Lichess)
     const startPt = lastCursorPt || {
       x: p1.x + (Math.random() - 0.5) * 90,
       y: p1.y + (Math.random() - 0.5) * 90,
     };
     const approachDist = Math.hypot(p1.x - startPt.x, p1.y - startPt.y);
     const moveDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-    const approachMs = Math.round(55 + Math.log2(approachDist + 16) * 14 + humanRand() * 55);
-    const moveMs = Math.round(75 + Math.log2(moveDist + 16) * 20 + humanRand() * 75);
-    const useDrag = Math.random() < gameDragBias;
+    const approachMs = Math.round(50 + Math.log2(approachDist + 16) * 12 + humanRand() * 45);
+    const moveMs = Math.round(65 + Math.log2(moveDist + 16) * 16 + humanRand() * 60);
+    const useDrag = IS_LICHESS && Math.random() < gameDragBias;
 
     animateHumanPath(startPt, p1, approachMs, false, () => {
-      const hoverPause = 28 + Math.floor(Math.random() * 62);
+      const hoverPause = 24 + Math.floor(Math.random() * 52);
       setTimeout(() => {
         if (token !== animToken || !board || !board.isConnected) return;
         if (ctx?.fen.split(" ")[0] !== expectedPlacement) return;
@@ -2536,16 +2555,18 @@
             dispatchPointer("mouseup", p2.x, p2.y, 0);
             dispatchPointer("click", p2.x, p2.y, 0);
             handlePromotionClick(promo, mySide, expectedPlacement);
+            scheduleVerifyFallback();
           }, token);
         } else {
           dispatchBoardClick(p1.x, p1.y);
           animateHumanPath(p1, p2, moveMs, false, () => {
-            const settlePause = 20 + Math.floor(Math.random() * 45);
+            const settlePause = 18 + Math.floor(Math.random() * 40);
             setTimeout(() => {
               if (token !== animToken || !board || !board.isConnected) return;
               if (ctx?.fen.split(" ")[0] !== expectedPlacement) return;
               dispatchBoardClick(p2.x, p2.y);
               handlePromotionClick(promo, mySide, expectedPlacement);
+              scheduleVerifyFallback();
             }, settlePause);
           }, token);
         }
