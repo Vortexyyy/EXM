@@ -1745,10 +1745,28 @@
   $(".close").addEventListener("click", () => save({ panelVisible: false }));
 
   let audioCtx = null;
+  let audioUnlocked = false;
+  const unlockAudio = (e) => {
+    if (!e || e.isTrusted) {
+      audioUnlocked = true;
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      window.removeEventListener("pointerdown", unlockAudio, true);
+      window.removeEventListener("keydown", unlockAudio, true);
+    }
+  };
+  window.addEventListener("pointerdown", unlockAudio, { capture: true, passive: true });
+  window.addEventListener("keydown", unlockAudio, { capture: true, passive: true });
+
   function playMoveSound(kind = "move") {
-    if (!S.soundFx) return;
+    if (!S.soundFx || !audioUnlocked) return;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+        return;
+      }
       const now = audioCtx.currentTime;
       const playWood = (freq, dur, vol = 0.08, delay = 0) => {
         const osc = audioCtx.createOscillator();
