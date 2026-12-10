@@ -29,6 +29,9 @@ const DEFAULTS = {
   autoPlayDelayMax: 1800,
   autoPlayMinDepth: 14,
   soundFx: true,
+  soundPack: "wood",
+  panelOpacity: 92,
+  showTelemetry: true,
   hashMb: 128,
   tablebase: true,
   safeAssistMode: false,
@@ -150,6 +153,7 @@ const toggles = [
   "autoAcceptDraw",
   "autoPlayPaceSync",
   "soundFx",
+  "showTelemetry",
   "tablebase",
   "safeAssistMode",
 ];
@@ -221,6 +225,23 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   if (hashSel) {
     hashSel.value = String(s.hashMb || 128);
     hashSel.addEventListener("change", () => chrome.storage.local.set({ hashMb: +hashSel.value }));
+  }
+
+  const soundSel = document.getElementById("soundPack");
+  if (soundSel) {
+    soundSel.value = s.soundPack || "wood";
+    soundSel.addEventListener("change", () => chrome.storage.local.set({ soundPack: soundSel.value, soundFx: soundSel.value !== "silent" }));
+  }
+
+  const opRange = document.getElementById("panelOpacity");
+  if (opRange) {
+    const showOp = () => {
+      document.getElementById("opV").textContent = opRange.value + "%";
+    };
+    opRange.value = s.panelOpacity ?? 92;
+    showOp();
+    opRange.addEventListener("input", showOp);
+    opRange.addEventListener("change", () => chrome.storage.local.set({ panelOpacity: +opRange.value }));
   }
 
   const styleSel = document.getElementById("style");

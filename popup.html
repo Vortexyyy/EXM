@@ -308,7 +308,7 @@
       </div>
       <div class="master-wrap">
         <button id="popoutBtn" title="Open in separate window (hidden when sharing only the game tab)" style="all:unset;cursor:pointer;font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--text)">Pop-out</button>
-        <span class="ver-pill">v2.8</span>
+        <span class="ver-pill">v2.9</span>
         <input type="checkbox" id="enabled" title="Master Enable" />
       </div>
     </header>
@@ -367,8 +367,18 @@
               <option value="evans">Evans Gambit (W)</option>
               <option value="fried_liver">Fried Liver (W)</option>
               <option value="london">London System (W)</option>
+              <option value="danish">Danish Gambit (W)</option>
+              <option value="smith_morra">Smith-Morra (W)</option>
+              <option value="kings_gambit">King's Gambit (W)</option>
+              <option value="alien_gambit">Alien Gambit (W)</option>
+              <option value="halosar">Halosar Trap (W)</option>
               <option value="stafford">Stafford Gambit (B)</option>
               <option value="englund">Englund Gambit (B)</option>
+              <option value="traxler">Traxler Counter (B)</option>
+              <option value="rousseau">Rousseau Gambit (B)</option>
+              <option value="albin">Albin Counter (B)</option>
+              <option value="blackburne">Blackburne Shilling (B)</option>
+              <option value="fishing_pole">Fishing Pole (B)</option>
             </select>
           </label>
           <div id="customTrapWrap" style="display:none;margin-top:6px">
@@ -408,8 +418,21 @@
             <input type="checkbox" id="onlyMyTurn" />
           </label>
           <label class="row">
-            <div class="row-info"><span>Subtle sound FX</span></div>
-            <input type="checkbox" id="soundFx" />
+            <div class="row-info"><span>Sound Pack</span></div>
+            <select id="soundPack">
+              <option value="wood">Wood</option>
+              <option value="crisp">Lichess Crisp</option>
+              <option value="minimal">Minimal Click</option>
+              <option value="silent">Silent</option>
+            </select>
+          </label>
+          <div class="slider-block">
+            <div class="slider-hd"><span>Panel opacity</span><b id="opV"></b></div>
+            <input type="range" id="panelOpacity" min="60" max="100" step="2" />
+          </div>
+          <label class="row">
+            <div class="row-info"><span>Live NPS telemetry</span></div>
+            <input type="checkbox" id="showTelemetry" />
           </label>
         </div>
       </section>

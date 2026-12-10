@@ -4,7 +4,7 @@
 
 <br />
 
-[![Version](https://img.shields.io/badge/Version-2.8.0-00f59b?style=for-the-badge&logo=googlechrome&logoColor=0b0e13)](manifest.json)
+[![Version](https://img.shields.io/badge/Version-2.9.0-00f59b?style=for-the-badge&logo=googlechrome&logoColor=0b0e13)](manifest.json)
 [![Engine](https://img.shields.io/badge/Engine-Stockfish%2019%20NNUE-00d4ff?style=for-the-badge)](engine/)
 [![Platforms](https://img.shields.io/badge/Platforms-Chess.com%20%7C%20Lichess.org-f5c451?style=for-the-badge)](content.js)
 [![Manifest](https://img.shields.io/badge/Manifest-V3%20Zero--Build-c47aff?style=for-the-badge)](manifest.json)

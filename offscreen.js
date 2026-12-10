@@ -52,6 +52,7 @@ function spawnWorker() {
   send("uci");
   send("setoption name MultiPV value 3");
   send("setoption name Hash value " + currentHashMb);
+  send("setoption name UCI_ShowWDL value true");
   if (useThreaded) {
     send("setoption name Threads value " + currentThreads);
   }
@@ -213,6 +214,8 @@ function start(job) {
     minEmitDepth: job.minEmitDepth || DEFAULT_MIN_EMIT_DEPTH,
     lines: [],
     depthSeen: 0,
+    nps: 0,
+    hashfull: 0,
     lastEmit: 0,
   };
   searching = true;
@@ -249,6 +252,10 @@ function onLine(line) {
     const mpv = +((line.match(/ multipv (\d+)/) || [])[1] || 1);
     const score = line.match(/ score (cp|mate) (-?\d+)/);
     const pv = (line.match(/ pv (.+)$/) || [])[1];
+    const npsM = line.match(/ nps (\d+)/);
+    const hashM = line.match(/ hashfull (\d+)/);
+    if (npsM) current.nps = +npsM[1];
+    if (hashM) current.hashfull = +hashM[1];
     if (!score || !pv) return;
     current.lines[mpv - 1] = { depth, type: score[1], value: +score[2], pv: pv.trim().split(/\s+/) };
     current.depthSeen = Math.max(current.depthSeen, depth);
@@ -303,6 +310,8 @@ function emit(job, done) {
       tabId: job.tabId,
       id: job.id,
       depth: job.depthSeen,
+      nps: job.nps || 0,
+      hashfull: job.hashfull || 0,
       lines: job.lines.filter(Boolean),
       done,
     })

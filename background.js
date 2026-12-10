@@ -3,6 +3,7 @@
 const OFFSCREEN_URL = "offscreen.html";
 const CHESSIGMA_API = "https://www.chessigma.com/public-api/v1";
 const TABLEBASE_API = "https://tablebase.lichess.ovh/standard";
+const EXPLORER_API = "https://explorer.lichess.ovh/lichess";
 let creating = null;
 let activeChessTabId = null;
 
@@ -70,6 +71,17 @@ async function queryTablebase(tabId, id, fen) {
   }
 }
 
+async function queryExplorer(tabId, id, fen) {
+  try {
+    const res = await fetch(`${EXPLORER_API}?fen=${encodeURIComponent(fen)}&ratings=2000,2200,2500&speeds=blitz,rapid,classical`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    chrome.tabs.sendMessage(tabId, { type: "exm-explorer-result", id, fen, data }).catch(() => {});
+  } catch (e) {
+    chrome.tabs.sendMessage(tabId, { type: "exm-explorer-result", id, fen, error: String(e?.message || e) }).catch(() => {});
+  }
+}
+
 chrome.tabs.onRemoved.addListener((tabId) => {
   if (activeChessTabId === tabId) activeChessTabId = null;
   hasOffscreen()
@@ -127,6 +139,8 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
       .catch(() => {});
   } else if (msg?.type === "exm-tablebase" && sender.tab) {
     queryTablebase(sender.tab.id, msg.id, msg.fen);
+  } else if (msg?.type === "exm-explorer" && sender.tab) {
+    queryExplorer(sender.tab.id, msg.id, msg.fen);
   } else if (msg?.type === "exm-review" && sender.tab) {
     const tabId = sender.tab.id;
     ensureOffscreen()

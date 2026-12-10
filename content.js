@@ -730,6 +730,56 @@
       label: "Englund Gambit",
       lines: ["d2d4 e7e5 d4e5 b8c6 g1f3 d8e7 c1f4 e7b4"],
     },
+    danish: {
+      side: "w",
+      label: "Danish Gambit",
+      lines: ["e2e4 e7e5 d2d4 e5d4 c2c3 d4c3 f1c4 c3b2 c1b2"],
+    },
+    smith_morra: {
+      side: "w",
+      label: "Smith-Morra Gambit",
+      lines: ["e2e4 c7c5 d2d4 c5d4 c2c3 d4c3 b1c3 b8c6 g1f3"],
+    },
+    kings_gambit: {
+      side: "w",
+      label: "King's Gambit",
+      lines: ["e2e4 e7e5 f2f4 e5f4 g1f3 g7g5 f1c4"],
+    },
+    alien_gambit: {
+      side: "w",
+      label: "Caro-Kann Alien Gambit",
+      lines: ["e2e4 c7c6 d2d4 d7d5 b1c3 d5e4 c3e4 g8f6 e4g5 h7h6 g5f7"],
+    },
+    halosar: {
+      side: "w",
+      label: "Halosar Trap",
+      lines: ["d2d4 d7d5 e2e4 d5e4 b1c3 g8f6 f2f3 e4f3 d1f3 d8d4 c1e3"],
+    },
+    traxler: {
+      side: "b",
+      label: "Traxler Counterattack",
+      lines: ["e2e4 e7e5 g1f3 b8c6 f1c4 g8f6 f3g5 f8c5 g5f7 c5f2"],
+    },
+    rousseau: {
+      side: "b",
+      label: "Rousseau Gambit",
+      lines: ["e2e4 e7e5 g1f3 b8c6 f1c4 f7f5 d2d3 g8f6"],
+    },
+    albin: {
+      side: "b",
+      label: "Albin Countergambit",
+      lines: ["d2d4 d7d5 c2c4 e7e5 d4e5 d5d4 g1f3 b8c6"],
+    },
+    blackburne: {
+      side: "b",
+      label: "Blackburne Shilling",
+      lines: ["e2e4 e7e5 g1f3 b8c6 f1c4 c6d4 f3e5 d8g5 e5f7 g5g2"],
+    },
+    fishing_pole: {
+      side: "b",
+      label: "Fishing Pole Trap",
+      lines: ["e2e4 e7e5 g1f3 b8c6 f1b5 g8f6 e1g1 f6g4 h2h3 h7h5"],
+    },
   };
 
   const TRAP_BOOK = new Map();
@@ -1049,7 +1099,14 @@
     autoTurbo: true,
     style: "balanced",
     openingTrap: "none",
+    openingTrapWhite: "none",
+    openingTrapBlack: "none",
     customTrapPgn: "",
+    soundPack: "wood",
+    panelOpacity: 92,
+    customAccent: "",
+    autoReviewOnEnd: false,
+    showTelemetry: true,
     limitElo: false,
     targetElo: 1800,
     autoPlay: false,
@@ -1615,12 +1672,15 @@
 
   function applyTheme() {
     const t = curTheme();
+    const accent = S.customAccent && /^#[0-9a-f]{6}$/i.test(S.customAccent) ? S.customAccent : t.accent;
+    const op = Math.max(0.6, Math.min(1, (Number(S.panelOpacity) || 92) / 100));
+    panel.style.opacity = String(op);
     for (const el of [panel, eb]) {
       el.style.setProperty("--bg", t.bg);
       el.style.setProperty("--hd", t.hd);
       el.style.setProperty("--card", t.card);
       el.style.setProperty("--border", t.border);
-      el.style.setProperty("--accent", t.accent);
+      el.style.setProperty("--accent", accent);
       el.style.setProperty("--accent2", t.accent2);
       el.style.setProperty("--third", t.third);
       el.style.setProperty("--threat", t.threat);
@@ -1760,7 +1820,7 @@
   window.addEventListener("keydown", unlockAudio, { capture: true, passive: true });
 
   function playMoveSound(kind = "move") {
-    if (!S.soundFx || !audioUnlocked) return;
+    if (!S.soundFx || !audioUnlocked || S.soundPack === "silent") return;
     try {
       audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === "suspended") {
@@ -1768,13 +1828,15 @@
         return;
       }
       const now = audioCtx.currentTime;
+      const pack = S.soundPack || "wood";
+      const mult = pack === "crisp" ? 1.35 : pack === "minimal" ? 0.85 : 1.0;
       const playWood = (freq, dur, vol = 0.08, delay = 0) => {
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = kind === "check" ? "triangle" : "sine";
-        osc.frequency.setValueAtTime(freq, now + delay);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(60, freq * 0.45), now + delay + dur);
-        gain.gain.setValueAtTime(vol, now + delay);
+        osc.type = kind === "check" ? "triangle" : pack === "crisp" ? "triangle" : "sine";
+        osc.frequency.setValueAtTime(freq * mult, now + delay);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(60, freq * mult * 0.45), now + delay + dur);
+        gain.gain.setValueAtTime(pack === "minimal" ? vol * 0.55 : vol, now + delay);
         gain.gain.exponentialRampToValueAtTime(0.001, now + delay + dur);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -2202,7 +2264,8 @@
     { passive: true, capture: true }
   );
 
-  // Stop background engine work when tab is hidden
+  // Stop background engine work when tab is hidden; track tab return for natural re-orienting delay
+  let tabReturnedAt = 0;
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") {
       cancelAutoPlay();
@@ -2210,6 +2273,7 @@
         chrome.runtime.sendMessage({ type: "exm-stop" }).catch(() => {});
       }
     } else {
+      tabReturnedAt = Date.now();
       lastKey = "";
       scheduleScan();
     }
@@ -2608,11 +2672,13 @@
     const placement = ctx.fen.split(" ")[0];
     const targetMinDepth = Math.min(S.depth || 20, S.autoPlayMinDepth || 14);
 
-    // Opponent's turn -> optional Auto-Premove using predicted reply pv[1]
+    // Opponent's turn -> optional Auto-Premove (or zero-flagging <3s lock) using predicted reply pv[1]
     if (ctx.turn !== mine) {
-      if (!S.autoPremove) return;
+      const myClock = readMyClockSeconds();
+      const emergencyFlagLock = myClock != null && myClock < 3;
+      if (!S.autoPremove && !emergencyFlagLock) return;
       if (autoPremovedPlacement === placement || autoPlayTimer) return;
-      if (!done && depth < Math.max(10, targetMinDepth - 2)) return;
+      if (!done && !emergencyFlagLock && depth < Math.max(10, targetMinDepth - 2)) return;
 
       const oppMove = lines[0]?.pv?.[0];
       const replyUci = lines[0]?.pv?.[1];
@@ -2620,8 +2686,7 @@
 
       // Don't robotically premove every single move; favor recaptures/obvious replies or ~45% of turns
       const isRecapturePremove = oppMove.slice(2, 4) === replyUci.slice(2, 4);
-      const myClock = readMyClockSeconds();
-      if (!isRecapturePremove && (myClock == null || myClock >= 15) && hashString(placement + "pm") % 100 >= 45) {
+      if (!emergencyFlagLock && !isRecapturePremove && (myClock == null || myClock >= 15) && hashString(placement + "pm") % 100 >= 45) {
         autoPremovedPlacement = placement;
         return;
       }
@@ -2660,9 +2725,15 @@
       return;
     }
 
-    // Our turn -> Auto-Play (check Opening Trap Mode first!)
+    // Our turn -> Auto-Play (check color-specific or global Opening Trap Mode first!)
     if (autoPlayedPlacement === placement || autoPlayTimer || bossHidden) return;
-    const trap = getTrapMove(S.openingTrap, placement, ctx.turn, S.customTrapPgn);
+    const activeTrapKey =
+      (ctx.turn === "w" ? S.openingTrapWhite : S.openingTrapBlack) !== "none"
+        ? ctx.turn === "w"
+          ? S.openingTrapWhite
+          : S.openingTrapBlack
+        : S.openingTrap;
+    const trap = getTrapMove(activeTrapKey, placement, ctx.turn, S.customTrapPgn);
     if (!trap && !done && depth < targetMinDepth) return;
 
     const sel = getActiveMoveSelection(lines);
@@ -2670,7 +2741,15 @@
     const uci = trap ? trap.uci : chosen?.pv?.[0];
     if (!uci) return;
 
-    const delayMs = computeAutoPlayDelayMs(false);
+    let delayMs = computeAutoPlayDelayMs(false);
+    // Natural pre-game delay on move 1 as White
+    if (placement === START_PLACEMENT && ctx.turn === "w") {
+      delayMs = Math.max(delayMs, Math.round(800 + humanRand() * 1600));
+    }
+    // Natural re-orienting pause when returning from another tab
+    if (tabReturnedAt && Date.now() - tabReturnedAt < 1800) {
+      delayMs = Math.max(delayMs, Math.round(650 + humanRand() * 750));
+    }
     autoPlayPendingUci = uci;
     autoPlayPendingSan = san(ctx.grid, uci);
     autoPlayIsPremove = false;
@@ -3101,7 +3180,13 @@
     let movetime = null;
     let emitMs = 350;
     let minEmitDepth = 10;
-    if (myClock != null && myClock < 10) {
+    const isPuzzleRush = /\/puzzles\/(rush|storm|battle)|\/storm|\/racer/i.test(location.pathname);
+    if (isPuzzleRush) {
+      effDepth = Math.min(effDepth, 12);
+      movetime = 320;
+      emitMs = 60;
+      minEmitDepth = 6;
+    } else if (myClock != null && myClock < 10) {
       effDepth = Math.min(effDepth, 9);
       movetime = Math.max(180, Math.round(myClock * 45));
       emitMs = 95;
@@ -3270,7 +3355,8 @@
       maybeScheduleAutoPlay(msg.lines, msg.depth, !!msg.done);
       if (activeTab === "live") {
         const pfx = isPuzzlePage() ? "🧩 " : "";
-        setStatus(msg.done ? `${pfx}depth ${msg.depth} ✓` : `${pfx}thinking… d${msg.depth}`, msg.done ? "done" : "think");
+        const npsStr = S.showTelemetry && msg.nps > 0 ? ` · ${msg.nps >= 1e6 ? (msg.nps / 1e6).toFixed(1) + "M" : Math.round(msg.nps / 1000) + "k"} nps` : "";
+        setStatus(msg.done ? `${pfx}d${msg.depth} ✓${npsStr}` : `${pfx}d${msg.depth}${npsStr}`, msg.done ? "done" : "think");
       }
     } else if (msg.type === "exm-review-progress" && activeReview && msg.id === activeReview.id) {
       activeReview.posResults[msg.index] = msg.lines || [];
@@ -3503,17 +3589,23 @@
       return;
     }
     const mvNum = Math.ceil(item.ply / 2) + (item.turn === "w" ? ". " : "... ");
-    el.style.borderLeftColor = item.meta.color;
+    const isBook = item.ply <= 12 && !!detectOpeningByPlacement(item.placementAfter);
+    const explain = item.playedBest
+      ? isBook
+        ? "📖 Standard opening theory — top engine choice."
+        : "Engine's top choice in this position."
+      : item.cls === "blunder"
+        ? `Big swing! Best was <b style="color:var(--text)">${item.bestSan}</b> (${item.bestEvalText}).`
+        : item.cls === "mistake"
+          ? `Missed a stronger line: <b style="color:var(--text)">${item.bestSan}</b> (${item.bestEvalText}).`
+          : `Best was <b style="color:var(--text)">${item.bestSan}</b> (${item.bestEvalText}).`;
+    el.style.borderLeftColor = isBook && item.playedBest ? "#a88865" : item.meta.color;
     el.innerHTML = `
       <div class="verdict-top">
-        <span style="display:flex;align-items:center;gap:6px">${mvNum}${item.san} <span class="verdict-badge" style="background:${item.meta.color}">${item.meta.sym} ${item.meta.label}</span></span>
+        <span style="display:flex;align-items:center;gap:6px">${mvNum}${item.san} <span class="verdict-badge" style="background:${isBook && item.playedBest ? "#c9a67a" : item.meta.color}">${isBook && item.playedBest ? "📖 Book" : `${item.meta.sym} ${item.meta.label}`}</span></span>
         <span style="font-variant-numeric:tabular-nums">${item.afterEvalText}</span>
       </div>
-      <div class="verdict-sub">${
-        item.playedBest
-          ? "Engine's top choice in this position."
-          : `Best was <b style="color:var(--text)">${item.bestSan}</b> (${item.bestEvalText})`
-      }</div>`;
+      <div class="verdict-sub">${explain}</div>`;
     let activeRow = null;
     root.querySelectorAll(".rev-row").forEach((r) => {
       const isCur = +r.dataset.ply === plyIdx;
@@ -3546,6 +3638,25 @@
       .join("");
 
     const curPly = resolveCurrentReviewPly();
+    // Compute Phase-by-Phase Accuracy (Opening / Middlegame / Endgame) & Critical Turning Point
+    const phaseAcc = (fn) => {
+      const arr = rpt.plies.filter(fn);
+      if (!arr.length) return "—";
+      const avg = arr.reduce((s, p) => s + (p.moveAcc ?? 85), 0) / arr.length;
+      return avg.toFixed(0) + "%";
+    };
+    const opAcc = phaseAcc((p) => p.ply <= 20);
+    const midAcc = phaseAcc((p) => p.ply > 20 && p.ply <= 60);
+    const endAcc = phaseAcc((p) => p.ply > 60);
+    let turningPly = null;
+    let maxSwing = 0;
+    for (let i = 1; i < rpt.evalGraph.length; i++) {
+      const sw = Math.abs(rpt.evalGraph[i] - rpt.evalGraph[i - 1]);
+      if (sw > maxSwing && rpt.plies[i - 1]) {
+        maxSwing = sw;
+        turningPly = rpt.plies[i - 1];
+      }
+    }
     const listItems = rpt.plies.filter((p) =>
       activeReview.filterMistakes
         ? ["inaccuracy", "mistake", "blunder", "brilliant", "great"].includes(p.cls)
@@ -3608,10 +3719,17 @@
         <button class="rn-key" title="Jump to next key moment (Shift+→)">⚡ Key</button>
       </div>
       <div class="counts">${countsHtml}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:7px;font-size:9.5px;text-align:center">
+        <div class="cnt" style="justify-content:center;gap:4px"><span style="color:var(--muted)">Open</span><b>${opAcc}</b></div>
+        <div class="cnt" style="justify-content:center;gap:4px"><span style="color:var(--muted)">Mid</span><b>${midAcc}</b></div>
+        <div class="cnt" style="justify-content:center;gap:4px"><span style="color:var(--muted)">End</span><b>${endAcc}</b></div>
+      </div>
+      ${turningPly && maxSwing >= 150 ? `<div class="cnt rev-turn" style="margin-bottom:7px;cursor:pointer;border-color:color-mix(in srgb,var(--third) 45%,transparent)" title="Jump to biggest eval swing"><span>⚡ Turning Point: <b>${Math.ceil(turningPly.ply / 2)}${turningPly.turn === "w" ? "." : "…"} ${turningPly.san}</b></span><span style="color:var(--third)">${(maxSwing / 100).toFixed(1)} swing ↗</span></div>` : ""}
       <div class="rev-filter">
         <span>Moves (${listItems.length})</span>
         <div style="display:flex;gap:4px">
           ${activeReview.url ? `<a href="${activeReview.url}" target="_blank" rel="noopener" class="btn-sub" style="padding:2px 7px;font-size:10px;text-decoration:none;color:var(--accent)">Chessigma ↗</a>` : ""}
+          <button class="btn-sub rev-png" style="padding:2px 7px;font-size:10px" title="Download PNG Summary Card">PNG</button>
           <button class="btn-sub rev-lichess" style="padding:2px 7px;font-size:10px" title="Open position on Lichess">Lichess ↗</button>
           <button class="btn-sub rev-copy" style="padding:2px 7px;font-size:10px">Copy PGN</button>
           <button class="btn-sub rev-flt" style="padding:2px 7px;font-size:10px">${activeReview.filterMistakes ? "Show All" : "Key Moments"}</button>
@@ -3642,6 +3760,43 @@
       const cur = resolveCurrentReviewPly();
       const next = rpt.plies.find((p) => p.ply > cur && keyClasses.has(p.cls)) || rpt.plies.find((p) => keyClasses.has(p.cls));
       if (next) jumpToReviewPly(next.ply);
+    });
+
+    $(".rev-turn")?.addEventListener("click", () => {
+      if (turningPly) jumpToReviewPly(turningPly.ply);
+    });
+
+    $(".rev-png")?.addEventListener("click", () => {
+      const c = document.createElement("canvas");
+      c.width = 640;
+      c.height = 300;
+      const g = c.getContext("2d");
+      g.fillStyle = "#0c0e14";
+      g.fillRect(0, 0, 640, 300);
+      g.strokeStyle = "rgba(0,245,155,0.4)";
+      g.lineWidth = 2;
+      g.strokeRect(8, 8, 624, 284);
+      g.fillStyle = "#00f59b";
+      g.font = "900 24px Inter, system-ui, sans-serif";
+      g.fillText("EXM v2.9 · GAME REVIEW", 28, 48);
+      g.fillStyle = "#f1f4f9";
+      g.font = "800 34px Inter, system-ui, sans-serif";
+      g.fillText(`White ${rpt.white.accuracy.toFixed(1)}%`, 28, 118);
+      g.fillStyle = "#00d4ff";
+      g.fillText(`Black ${rpt.black.accuracy.toFixed(1)}%`, 340, 118);
+      g.fillStyle = "#8b93a6";
+      g.font = "600 16px Inter, system-ui, sans-serif";
+      g.fillText(`Est. ${rpt.white.elo} Elo · ${rpt.white.acpl.toFixed(0)} ACPL`, 28, 148);
+      g.fillText(`Est. ${rpt.black.elo} Elo · ${rpt.black.acpl.toFixed(0)} ACPL`, 340, 148);
+      g.fillStyle = "#f1f4f9";
+      g.fillText(`Opening ${opAcc}   ·   Middlegame ${midAcc}   ·   Endgame ${endAcc}`, 28, 210);
+      g.fillStyle = "#00f59b";
+      g.font = "700 14px Inter, system-ui, sans-serif";
+      g.fillText("Stockfish 19 NNUE · Local Ad-Free Analysis", 28, 266);
+      const a = document.createElement("a");
+      a.href = c.toDataURL("image/png");
+      a.download = "exm-game-review.png";
+      a.click();
     });
 
     $(".rev-lichess")?.addEventListener("click", () => {

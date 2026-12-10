@@ -1,0 +1,30 @@
+name: EXM CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate manifest.json
+        run: node -e 'const m = JSON.parse(require("fs").readFileSync("manifest.json","utf8")); if (m.manifest_version !== 3) process.exit(1); console.log("Manifest OK:", m.name, m.version);'
+      - name: Run pure chess & review core tests
+        run: node --test tests/core.test.mjs
+      - name: Package extension zip
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: zip -r exm-extension.zip manifest.json background.js content.js offscreen.html offscreen.js popup.html popup.js icons/ engine/
+      - name: Upload release artifact
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: exm-extension
+          path: exm-extension.zip

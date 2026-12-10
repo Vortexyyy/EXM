@@ -1,14 +1,25 @@
 {
   "manifest_version": 3,
   "name": "EXM",
-  "version": "2.8.0",
-  "description": "Premium Stockfish 19 chess overlay, Auto Brain auto-play, premoves, opening traps, session stats & review for chess.com and lichess.org.",
+  "version": "2.9.0",
+  "description": "Premium Stockfish 19 chess overlay, Auto Brain auto-play, premoves, opening traps, session stats & Studio Game Review.",
   "permissions": ["offscreen", "storage"],
-  "optional_host_permissions": ["https://www.chessigma.com/*", "https://tablebase.lichess.ovh/*"],
+  "optional_host_permissions": [
+    "https://www.chessigma.com/*",
+    "https://tablebase.lichess.ovh/*",
+    "https://explorer.lichess.ovh/*"
+  ],
   "background": { "service_worker": "background.js" },
   "content_scripts": [
     {
-      "matches": ["https://www.chess.com/*", "https://lichess.org/*"],
+      "matches": [
+        "https://www.chess.com/*",
+        "https://lichess.org/*",
+        "https://chesstempo.com/*",
+        "https://*.chesstempo.com/*",
+        "https://www.chesskid.com/*",
+        "https://www.pychess.org/*"
+      ],
       "js": ["content.js"],
       "run_at": "document_idle"
     }
