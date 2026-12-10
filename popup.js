@@ -32,6 +32,8 @@ const DEFAULTS = {
   soundPack: "wood",
   panelOpacity: 92,
   showTelemetry: true,
+  multiPv: 3,
+  spaceToPlay: true,
   hashMb: 128,
   tablebase: true,
   safeAssistMode: false,
@@ -154,6 +156,7 @@ const toggles = [
   "autoPlayPaceSync",
   "soundFx",
   "showTelemetry",
+  "spaceToPlay",
   "tablebase",
   "safeAssistMode",
 ];
@@ -225,6 +228,12 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   if (hashSel) {
     hashSel.value = String(s.hashMb || 128);
     hashSel.addEventListener("change", () => chrome.storage.local.set({ hashMb: +hashSel.value }));
+  }
+
+  const mpvSel = document.getElementById("multiPv");
+  if (mpvSel) {
+    mpvSel.value = String(s.multiPv || 3);
+    mpvSel.addEventListener("change", () => chrome.storage.local.set({ multiPv: +mpvSel.value }));
   }
 
   const soundSel = document.getElementById("soundPack");

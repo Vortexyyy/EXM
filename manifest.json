@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "EXM",
-  "version": "2.9.0",
+  "version": "3.0.0",
   "description": "Premium Stockfish 19 chess overlay, Auto Brain auto-play, premoves, opening traps, session stats & Studio Game Review.",
   "permissions": ["offscreen", "storage"],
   "optional_host_permissions": [
@@ -10,6 +10,16 @@
     "https://explorer.lichess.ovh/*"
   ],
   "background": { "service_worker": "background.js" },
+  "commands": {
+    "toggle-boss-key": {
+      "suggested_key": { "default": "Alt+H" },
+      "description": "Toggle EXM Boss Key (hide overlay & pause Auto-Play)"
+    },
+    "toggle-autoplay": {
+      "suggested_key": { "default": "Alt+A" },
+      "description": "Toggle EXM Auto-Play on/off"
+    }
+  },
   "content_scripts": [
     {
       "matches": [

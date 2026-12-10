@@ -18,6 +18,19 @@ let currentHashMb = 128;
 let currentThreads = 1;
 let current960 = false;
 let crashCount = 0;
+let idleTimer = null;
+const IDLE_SPINDOWN_MS = 10 * 60 * 1000;
+
+function bumpIdleTimer() {
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => {
+    if (!searching && !reviewQueue && worker) {
+      try { worker.terminate(); } catch {}
+      worker = null;
+      engineReady = false;
+    }
+  }, IDLE_SPINDOWN_MS);
+}
 
 function send(cmd) {
   if (worker) worker.postMessage(cmd);
@@ -97,6 +110,8 @@ function setEloLimit(elo) {
 }
 
 function analyze(job) {
+  bumpIdleTimer();
+  if (!worker) spawnWorker();
   // Don't let a background tab clobber an active tab's live search
   if (searching && current && !current.isReview && current.priority === 1 && job.priority === 0 && current.tabId !== job.tabId) {
     return;
@@ -109,7 +124,7 @@ function analyze(job) {
     pending = job; // newest position wins; anything queued before it is dropped
     send("stop");
   } else {
-    setMultiPv(3);
+    setMultiPv(Math.max(1, Math.min(5, Number(job.multiPv) || 3)));
     start(job);
   }
 }
@@ -214,6 +229,7 @@ function start(job) {
     minEmitDepth: job.minEmitDepth || DEFAULT_MIN_EMIT_DEPTH,
     lines: [],
     depthSeen: 0,
+    seldepth: 0,
     nps: 0,
     hashfull: 0,
     lastEmit: 0,
@@ -254,8 +270,10 @@ function onLine(line) {
     const pv = (line.match(/ pv (.+)$/) || [])[1];
     const npsM = line.match(/ nps (\d+)/);
     const hashM = line.match(/ hashfull (\d+)/);
+    const sdM = line.match(/ seldepth (\d+)/);
     if (npsM) current.nps = +npsM[1];
     if (hashM) current.hashfull = +hashM[1];
+    if (sdM) current.seldepth = Math.max(current.seldepth, +sdM[1]);
     if (!score || !pv) return;
     current.lines[mpv - 1] = { depth, type: score[1], value: +score[2], pv: pv.trim().split(/\s+/) };
     current.depthSeen = Math.max(current.depthSeen, depth);
@@ -310,6 +328,7 @@ function emit(job, done) {
       tabId: job.tabId,
       id: job.id,
       depth: job.depthSeen,
+      seldepth: job.seldepth || 0,
       nps: job.nps || 0,
       hashfull: job.hashfull || 0,
       lines: job.lines.filter(Boolean),

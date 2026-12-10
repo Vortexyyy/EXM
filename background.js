@@ -97,6 +97,15 @@ chrome.tabs.onActivated.addListener(({ tabId }) => {
   activeChessTabId = tabId;
 });
 
+if (chrome.commands?.onCommand) {
+  chrome.commands.onCommand.addListener((command) => {
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tabId = tabs?.[0]?.id || activeChessTabId;
+      if (tabId) chrome.tabs.sendMessage(tabId, { type: "exm-command", command }).catch(() => {});
+    });
+  });
+}
+
 chrome.runtime.onMessage.addListener((msg, sender) => {
   if (msg?.type === "exm-analyze" && sender.tab) {
     const tabId = sender.tab.id;
@@ -114,6 +123,7 @@ chrome.runtime.onMessage.addListener((msg, sender) => {
           movetime: msg.movetime || null,
           elo: msg.elo || null,
           hashMb: msg.hashMb || null,
+          multiPv: msg.multiPv || 3,
           threads: msg.threads || null,
           is960: !!msg.is960,
           emitMs: msg.emitMs || null,

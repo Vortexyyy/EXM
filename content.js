@@ -1107,6 +1107,11 @@
     customAccent: "",
     autoReviewOnEnd: false,
     showTelemetry: true,
+    multiPv: 3,
+    spaceToPlay: true,
+    tiltBrake: true,
+    colorblind: false,
+    smartResign: false,
     limitElo: false,
     targetElo: 1800,
     autoPlay: false,
@@ -2076,6 +2081,21 @@
         }
       }
     }
+    // Spacebar to execute Stockfish's top move on demand (Move-Confirm mode)
+    if (S.spaceToPlay && e.code === "Space" && !e.altKey && !e.ctrlKey && !e.metaKey && tag !== "input" && tag !== "textarea" && activeTab === "live" && lastLines?.length && ctx && !bossHidden) {
+      const mine = ctx.flipped ? "b" : "w";
+      if (ctx.turn === mine) {
+        const sel = getActiveMoveSelection(lastLines);
+        const uci = (lastLines[sel.idx] || lastLines[0])?.pv?.[0];
+        if (uci) {
+          e.preventDefault();
+          cancelAutoPlay();
+          autoPlayedPlacement = ctx.fen.split(" ")[0];
+          executeUciMove(uci);
+          return;
+        }
+      }
+    }
     if (!S.holdToPeek) return;
     if (tag === "input" || tag === "textarea") return;
     if (e.key === "Alt" || e.key.toLowerCase() === "v") {
@@ -2087,6 +2107,21 @@
   });
 
   window.addEventListener("keyup", (e) => {
+    // Spacebar to execute Stockfish's top move on demand (Move-Confirm mode)
+    if (S.spaceToPlay && e.code === "Space" && !e.altKey && !e.ctrlKey && !e.metaKey && tag !== "input" && tag !== "textarea" && activeTab === "live" && lastLines?.length && ctx && !bossHidden) {
+      const mine = ctx.flipped ? "b" : "w";
+      if (ctx.turn === mine) {
+        const sel = getActiveMoveSelection(lastLines);
+        const uci = (lastLines[sel.idx] || lastLines[0])?.pv?.[0];
+        if (uci) {
+          e.preventDefault();
+          cancelAutoPlay();
+          autoPlayedPlacement = ctx.fen.split(" ")[0];
+          executeUciMove(uci);
+          return;
+        }
+      }
+    }
     if (!S.holdToPeek) return;
     if (e.key === "Alt" || e.key.toLowerCase() === "v") {
       if (peeking) {
@@ -2135,44 +2170,37 @@
     return null;
   }
 
-  function readMyClockSeconds() {
+  function readClockPair() {
     if (IS_LICHESS) {
-      const el = document.querySelector(".rclock-bottom .time");
-      return el ? parseClockText((el.textContent || "").trim(), el) : null;
+      const myEl = document.querySelector(".rclock-bottom .time");
+      const oppEl = document.querySelector(".rclock-top .time");
+      return {
+        my: myEl ? parseClockText((myEl.textContent || "").trim(), myEl) : null,
+        opp: oppEl ? parseClockText((oppEl.textContent || "").trim(), oppEl) : null,
+      };
     }
-    const cands = [...document.querySelectorAll('wc-clock, .clock-component, [data-cy="clock-time"], [class*="clock-time"]')];
-    let bestTop = -1;
-    let bestSec = null;
+    const cands = queryAllDeep('wc-clock, .clock-component, [data-cy="clock-time"], [class*="clock-time"]');
+    let topY = Infinity, topSec = null;
+    let botY = -1, botSec = null;
     for (const el of cands) {
       const r = el.getBoundingClientRect();
       if (r.width < 10 || r.height < 10) continue;
       const secs = parseClockText((el.textContent || "").trim(), el);
-      if (secs != null && r.top > bestTop) {
-        bestTop = r.top;
-        bestSec = secs;
-      }
+      if (secs == null) continue;
+      if (r.top < topY) { topY = r.top; topSec = secs; }
+      if (r.top > botY) { botY = r.top; botSec = secs; }
     }
-    return bestSec;
+    // Require two distinct vertically separated clocks so we never compare a clock against itself
+    if (botY - topY < 80) return { my: botSec, opp: null };
+    return { my: botSec, opp: topSec };
+  }
+
+  function readMyClockSeconds() {
+    return readClockPair().my;
   }
 
   function readOpponentClockSeconds() {
-    if (IS_LICHESS) {
-      const el = document.querySelector(".rclock-top .time");
-      return el ? parseClockText((el.textContent || "").trim(), el) : null;
-    }
-    const cands = [...document.querySelectorAll('wc-clock, .clock-component, [data-cy="clock-time"], [class*="clock-time"]')];
-    let bestTop = Infinity;
-    let bestSec = null;
-    for (const el of cands) {
-      const r = el.getBoundingClientRect();
-      if (r.width < 10 || r.height < 10) continue;
-      const secs = parseClockText((el.textContent || "").trim(), el);
-      if (secs != null && r.top < bestTop) {
-        bestTop = r.top;
-        bestSec = secs;
-      }
-    }
-    return bestSec;
+    return readClockPair().opp;
   }
 
   function hashString(str) {
@@ -2623,27 +2651,30 @@
   }
 
   function applyTimeFix(plan, myClock) {
-    if (!S.timeFix || myClock == null || myClock < 25) return plan;
+    // Never burn time if under 60s, or if opponent clock is unreadable/low, or if we aren't clearly ahead
+    if (!S.timeFix || myClock == null || myClock < 60) return plan;
     const oppClock = readOpponentClockSeconds();
-    if (oppClock == null) return plan;
+    if (oppClock == null || oppClock < 15) return plan;
     const lead = myClock - oppClock;
-    if (lead <= 8) return plan;
-    // Burn a natural slice of our excess clock lead, never dropping below oppClock + 3s or 18s
-    const safeBurnCap = Math.max(0, Math.min(lead - 3, myClock - 18));
-    const extra = Math.min(7.5, safeBurnCap, lead * 0.22);
-    if (extra < 0.6) return plan;
+    if (lead < 20 || myClock < oppClock * 1.15) return plan;
+    // Gentle, strictly capped burn: max +2.8s extra, never exceeding 6% of remaining clock or 6.5s total
+    const maxAllowed = Math.min(6.5, myClock * 0.06);
+    const extra = Math.min(2.8, lead * 0.08, Math.max(0, maxAllowed - plan.max));
+    if (extra < 0.4) return plan;
+    const nextMin = Math.min(maxAllowed * 0.75, plan.min + extra * 0.45);
+    const nextMax = Math.min(maxAllowed, plan.max + extra);
     return {
-      min: +(plan.min + extra * 0.55).toFixed(1),
-      max: +(plan.max + extra).toFixed(1),
+      min: +nextMin.toFixed(1),
+      max: +Math.max(nextMin + 0.3, nextMax).toFixed(1),
       label: "⏱ time fix",
     };
   }
 
   function computeAutoPlayDelayMs(isPremove = false) {
+    const myClock = readMyClockSeconds();
     if (isPremove) {
-      const myClock = readMyClockSeconds();
       if (myClock != null && myClock < 15) {
-        return Math.round(350 + humanRand() * 500);
+        return Math.round(280 + humanRand() * 380);
       }
       return Math.round(950 + humanRand() * 1350);
     }
@@ -2652,16 +2683,25 @@
       const target = S.autoBrain ? computeAutoBrainPlan(lastLines, ctx?.hi, ctx?.grid) : activePaceTarget;
       const spread = Math.max(0.2, target.max - target.min);
       // Right-skewed timing + slight session fatigue variance after 10+ games
-      const fatigueScale = 1 + Math.min(0.18, Math.max(0, sessionGameCount - 8) * 0.015);
+      const fatigueScale = 1 + Math.min(0.15, Math.max(0, sessionGameCount - 8) * 0.012);
       let targetSec = (target.min + humanSkewRand() * spread) * fatigueScale;
-      if (S.autoPlayHumanMouse && target.max > 1.5 && Math.random() < 0.12) {
-        targetSec += 0.4 + humanRand() * 1.0;
+      if (S.autoPlayHumanMouse && target.max > 1.5 && Math.random() < 0.1) {
+        targetSec += 0.35 + humanRand() * 0.75;
       }
-      return Math.max(160, Math.round(targetSec * 1000 - elapsedMs));
+      // Hard safety clamp against remaining clock so Auto Brain can NEVER flag you
+      if (myClock != null) {
+        if (myClock < 6) targetSec = Math.min(targetSec, 0.25);
+        else if (myClock < 15) targetSec = Math.min(targetSec, 0.65);
+        else if (myClock < 30) targetSec = Math.min(targetSec, 1.35);
+        else targetSec = Math.min(targetSec, Math.min(8.0, myClock * 0.08));
+      }
+      return Math.max(140, Math.round(targetSec * 1000 - elapsedMs));
     }
     const lo = Math.max(120, Number(S.autoPlayDelayMin) || 500);
     const hi = Math.max(lo, Number(S.autoPlayDelayMax) || 1800);
-    return Math.round(lo + humanRand() * (hi - lo));
+    let ms = Math.round(lo + humanRand() * (hi - lo));
+    if (myClock != null && myClock < 15) ms = Math.min(ms, 600);
+    return ms;
   }
 
   function maybeScheduleAutoPlay(lines, depth, done) {
@@ -3262,6 +3302,7 @@
           movetime,
           elo: effElo,
           hashMb: S.hashMb || 128,
+          multiPv: S.multiPv || 3,
           is960,
           emitMs,
           minEmitDepth,
@@ -3355,8 +3396,16 @@
       maybeScheduleAutoPlay(msg.lines, msg.depth, !!msg.done);
       if (activeTab === "live") {
         const pfx = isPuzzlePage() ? "🧩 " : "";
+        const sdStr = msg.seldepth ? `/${msg.seldepth}` : "";
         const npsStr = S.showTelemetry && msg.nps > 0 ? ` · ${msg.nps >= 1e6 ? (msg.nps / 1e6).toFixed(1) + "M" : Math.round(msg.nps / 1000) + "k"} nps` : "";
-        setStatus(msg.done ? `${pfx}d${msg.depth} ✓${npsStr}` : `${pfx}d${msg.depth}${npsStr}`, msg.done ? "done" : "think");
+        setStatus(msg.done ? `${pfx}d${msg.depth}${sdStr} ✓${npsStr}` : `${pfx}d${msg.depth}${sdStr}${npsStr}`, msg.done ? "done" : "think");
+      }
+    } else if (msg.type === "exm-command") {
+      if (msg.command === "toggle-boss-key") {
+        bossHidden = !bossHidden;
+        apply();
+      } else if (msg.command === "toggle-autoplay") {
+        save({ autoPlay: !S.autoPlay });
       }
     } else if (msg.type === "exm-review-progress" && activeReview && msg.id === activeReview.id) {
       activeReview.posResults[msg.index] = msg.lines || [];

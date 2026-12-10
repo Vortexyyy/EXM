@@ -308,7 +308,7 @@
       </div>
       <div class="master-wrap">
         <button id="popoutBtn" title="Open in separate window (hidden when sharing only the game tab)" style="all:unset;cursor:pointer;font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--text)">Pop-out</button>
-        <span class="ver-pill">v2.9</span>
+        <span class="ver-pill">v3.0</span>
         <input type="checkbox" id="enabled" title="Master Enable" />
       </div>
     </header>
@@ -453,6 +453,13 @@
           <div class="card-title">Timing &amp; Realism</div>
           <label class="row">
             <div class="row-info">
+              <span>Spacebar to Play Move</span>
+              <small>Press Space to execute Stockfish's move on demand</small>
+            </div>
+            <input type="checkbox" id="spaceToPlay" />
+          </label>
+          <label class="row">
+            <div class="row-info">
               <span>Safe Assist Mode</span>
               <small>Arrows &amp; pace only — blocks all synthetic clicks</small>
             </div>
@@ -577,6 +584,18 @@
               <option value="128">128 MB</option>
               <option value="256">256 MB</option>
               <option value="512">512 MB</option>
+            </select>
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>MultiPV Lines</span>
+              <small>1 = fastest deep calc, 3 = balanced, 5 = study</small>
+            </div>
+            <select id="multiPv">
+              <option value="1">1 line</option>
+              <option value="2">2 lines</option>
+              <option value="3">3 lines</option>
+              <option value="5">5 lines</option>
             </select>
           </label>
           <label class="row">
