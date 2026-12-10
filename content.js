@@ -2077,19 +2077,16 @@
         }
       }
     }
-    // Spacebar to execute Stockfish's top move on demand (Move-Confirm mode)
+    // Spacebar to execute Stockfish's top move on demand (works in live games, bots, puzzles & analysis)
     if (S.spaceToPlay && e.code === "Space" && !e.altKey && !e.ctrlKey && !e.metaKey && tag !== "input" && tag !== "textarea" && activeTab === "live" && lastLines?.length && ctx && !bossHidden) {
-      const mine = ctx.flipped ? "b" : "w";
-      if (ctx.turn === mine) {
-        const sel = getActiveMoveSelection(lastLines);
-        const uci = (lastLines[sel.idx] || lastLines[0])?.pv?.[0];
-        if (uci) {
-          e.preventDefault();
-          cancelAutoPlay();
-          autoPlayedPlacement = ctx.fen.split(" ")[0];
-          executeUciMove(uci);
-          return;
-        }
+      const sel = getActiveMoveSelection(lastLines);
+      const uci = (lastLines[sel.idx] || lastLines[0])?.pv?.[0];
+      if (uci) {
+        e.preventDefault();
+        cancelAutoPlay();
+        autoPlayedPlacement = ctx.fen.split(" ")[0];
+        executeUciMove(uci);
+        return;
       }
     }
     if (!S.holdToPeek) return;
@@ -2514,7 +2511,8 @@
       return true;
     }
 
-    // Fitts's Law distance-scaled mouse speed + click-move-click (or occasional drag on Lichess)
+    // Primary: smooth drag-and-drop (works in both Drag and Click-or-Drag modes on Chess.com & Lichess)
+    // Fallback (900ms): if board didn't change, automatically fires clean click-move-click
     const startPt = lastCursorPt || {
       x: p1.x + (Math.random() - 0.5) * 90,
       y: p1.y + (Math.random() - 0.5) * 90,
@@ -2523,7 +2521,7 @@
     const moveDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
     const approachMs = Math.round(50 + Math.log2(approachDist + 16) * 12 + humanRand() * 45);
     const moveMs = Math.round(65 + Math.log2(moveDist + 16) * 16 + humanRand() * 60);
-    const useDrag = IS_LICHESS && Math.random() < gameDragBias;
+    const useDrag = true;
 
     animateHumanPath(startPt, p1, approachMs, false, () => {
       const hoverPause = 24 + Math.floor(Math.random() * 52);
