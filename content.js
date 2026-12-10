@@ -1481,27 +1481,38 @@
       .prog.show{display:block}
       .prog-bar{height:5px;background:rgba(255,255,255,.1);border-radius:99px;overflow:hidden;margin-top:5px}
       .prog-fill{height:100%;width:0%;background:var(--accent);transition:width .12s}
-      .acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:7px}
-      .acc-card{background:var(--card);border:1px solid var(--border);border-radius:9px;padding:7px 9px;text-align:center}
-      .acc-card .side{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;font-weight:700}
-      .acc-card .pct{font-size:19px;font-weight:900;color:var(--text);line-height:1.2;margin:1px 0}
-      .acc-card .elo{font-size:10px;color:var(--accent);font-weight:600}
-      .graph-wrap{background:rgba(0,0,0,.32);border:1px solid var(--border);border-radius:9px;padding:4px;margin-bottom:7px}
-      .graph-svg{width:100%;height:48px;display:block;cursor:pointer;border-radius:5px}
-      .verdict{background:var(--card);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:9px;padding:7px 9px;margin-bottom:7px}
-      .verdict-top{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:12px}
-      .verdict-sub{font-size:10.5px;color:var(--muted);margin-top:2px}
-      .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:7px;font-size:10px}
-      .cnt{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:3px 6px;display:flex;justify-content:space-between}
-      .rev-filter{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--muted);margin-bottom:5px}
-      .rev-list{max-height:175px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:2px}
+      .acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+      .acc-card{position:relative;overflow:hidden;background:linear-gradient(155deg,color-mix(in srgb,var(--accent) 8%,var(--card)) 0%,var(--card) 100%);
+        border:1px solid var(--border);border-radius:11px;padding:9px 8px;display:flex;align-items:center;gap:8px}
+      .acc-ring{position:relative;width:44px;height:44px;flex:none}
+      .acc-ring svg{width:44px;height:44px;transform:rotate(-90deg)}
+      .acc-ring-val{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:900;color:var(--text);font-variant-numeric:tabular-nums}
+      .acc-meta{display:flex;flex-direction:column;min-width:0;text-align:left}
+      .acc-card .side{font-size:9.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.7px;font-weight:800}
+      .acc-card .elo{font-size:12px;color:var(--accent);font-weight:800;margin-top:1px;font-variant-numeric:tabular-nums}
+      .acc-card .acpl{font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+      .graph-wrap{position:relative;background:rgba(0,0,0,.38);border:1px solid var(--border);border-radius:10px;padding:5px;margin-bottom:8px}
+      .graph-svg{width:100%;height:54px;display:block;cursor:pointer;border-radius:6px}
+      .verdict{background:linear-gradient(135deg,color-mix(in srgb,var(--card) 92%,transparent) 0%,rgba(0,0,0,.22) 100%);
+        border:1px solid var(--border);border-left:3.5px solid var(--accent);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+      .verdict-top{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:12px;gap:6px}
+      .verdict-badge{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:800;padding:1.5px 6px;border-radius:99px;color:#0b0e13}
+      .verdict-sub{font-size:10.5px;color:var(--muted);margin-top:3px;line-height:1.35}
+      .rev-nav{display:grid;grid-template-columns:repeat(4,1fr) auto;gap:4px;margin-bottom:8px}
+      .rev-nav button{all:unset;cursor:pointer;text-align:center;padding:5px 6px;border-radius:7px;background:var(--card);
+        border:1px solid var(--border);font-size:11px;font-weight:700;color:var(--text);transition:.14s}
+      .rev-nav button:hover{border-color:var(--accent);color:var(--accent)}
+      .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:8px;font-size:10px}
+      .cnt{background:var(--card);border:1px solid var(--border);border-radius:7px;padding:4px 6px;display:flex;justify-content:space-between;align-items:center;font-variant-numeric:tabular-nums}
+      .rev-filter{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;color:var(--muted);margin-bottom:5px;gap:4px}
+      .rev-list{max-height:178px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;padding-right:2px}
       .rev-list::-webkit-scrollbar{width:4px}
       .rev-list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:99px}
-      .rev-row{display:grid;grid-template-columns:28px 1fr auto auto;gap:6px;align-items:center;padding:5px 8px;
-        border-radius:7px;background:var(--card);font-size:11px;cursor:pointer;border:1px solid transparent;transition:.12s}
-      .rev-row:hover{border-color:rgba(255,255,255,.14)}
-      .rev-row.cur{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card))}
-      .rev-sym{font-weight:800;font-size:10.5px;padding:1.5px 5px;border-radius:4px;color:#0b0e13;text-align:center}
+      .rev-row{display:grid;grid-template-columns:28px 1fr auto auto;gap:6px;align-items:center;padding:5.5px 8px;
+        border-radius:8px;background:var(--card);font-size:11px;cursor:pointer;border:1px solid transparent;transition:.12s}
+      .rev-row:hover{border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.04)}
+      .rev-row.cur{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card));box-shadow:0 0 12px color-mix(in srgb,var(--accent) 16%,transparent)}
+      .rev-sym{font-weight:900;font-size:10px;padding:2px 6px;border-radius:5px;color:#0b0e13;text-align:center;min-width:22px}
       .stats-strip{display:flex;align-items:center;justify-content:space-between;padding:5px 11px;font-size:10.5px;
         background:rgba(0,0,0,.22);border-top:1px solid var(--border);color:var(--muted)}
       .stats-vals{display:flex;gap:8px;font-variant-numeric:tabular-nums;font-weight:700}
@@ -3459,28 +3470,39 @@
   function renderCurrentVerdict(plyIdx) {
     const el = root.querySelector(".verdict");
     if (!el || !activeReview?.report) return;
-    const item = activeReview.report.plies[plyIdx - 1];
+    const plies = activeReview.report.plies;
+    const item = plies[plyIdx - 1];
+    const playhead = root.querySelector(".graph-playhead");
+    if (playhead && plies.length > 0) {
+      const px = plies.length > 1 ? ((Math.max(0, plyIdx) / plies.length) * 270).toFixed(1) : "135";
+      playhead.setAttribute("x1", px);
+      playhead.setAttribute("x2", px);
+    }
     if (!item) {
       el.style.borderLeftColor = "#555";
-      el.innerHTML = `<div class="verdict-top"><span>Starting Position</span><span>0.00</span></div>
-        <div class="verdict-sub">Click any move below or step through on the board</div>`;
+      el.innerHTML = `<div class="verdict-top"><span>Starting Position</span><span style="color:var(--muted)">0.00</span></div>
+        <div class="verdict-sub">Use ← / → keys, the transport bar, or click any move below</div>`;
       return;
     }
     const mvNum = Math.ceil(item.ply / 2) + (item.turn === "w" ? ". " : "... ");
     el.style.borderLeftColor = item.meta.color;
     el.innerHTML = `
       <div class="verdict-top">
-        <span>${mvNum}${item.san} <span style="color:${item.meta.color}">(${item.meta.sym} ${item.meta.label})</span></span>
-        <span>${item.afterEvalText}</span>
+        <span style="display:flex;align-items:center;gap:6px">${mvNum}${item.san} <span class="verdict-badge" style="background:${item.meta.color}">${item.meta.sym} ${item.meta.label}</span></span>
+        <span style="font-variant-numeric:tabular-nums">${item.afterEvalText}</span>
       </div>
       <div class="verdict-sub">${
         item.playedBest
-          ? "Best engine move in this position."
-          : `Best was <b>${item.bestSan}</b> (${item.bestEvalText})`
+          ? "Engine's top choice in this position."
+          : `Best was <b style="color:var(--text)">${item.bestSan}</b> (${item.bestEvalText})`
       }</div>`;
-    root.querySelectorAll(".rev-row").forEach((r) =>
-      r.classList.toggle("cur", +r.dataset.ply === plyIdx)
-    );
+    let activeRow = null;
+    root.querySelectorAll(".rev-row").forEach((r) => {
+      const isCur = +r.dataset.ply === plyIdx;
+      r.classList.toggle("cur", isCur);
+      if (isCur) activeRow = r;
+    });
+    if (activeRow) activeRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   function renderReviewReport() {
@@ -3489,16 +3511,19 @@
 
     const gPts = rpt.evalGraph.map((cp, i) => {
       const x = rpt.evalGraph.length > 1 ? (i / (rpt.evalGraph.length - 1)) * 270 : 135;
-      const y = 23 - (Math.max(-800, Math.min(800, cp)) / 800) * 21;
+      const y = 27 - (Math.max(-800, Math.min(800, cp)) / 800) * 24;
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     });
-    const polyPts = `0,23 ${gPts.join(" ")} 270,23`;
+    const polyPts = `0,27 ${gPts.join(" ")} 270,27`;
+    const ringCirc = 2 * Math.PI * 18;
+    const wDash = ((Math.max(0, Math.min(100, rpt.white.accuracy)) / 100) * ringCirc).toFixed(1);
+    const bDash = ((Math.max(0, Math.min(100, rpt.black.accuracy)) / 100) * ringCirc).toFixed(1);
 
     const cntKeys = ["brilliant", "great", "best", "excellent", "good", "inaccuracy", "mistake", "blunder"];
     const countsHtml = cntKeys
       .map((k) => {
         const m = CLASS_META[k];
-        return `<div class="cnt"><span style="color:${m.color};font-weight:800">${m.sym}</span><span>${rpt.white.counts[k]}/${rpt.black.counts[k]}</span></div>`;
+        return `<div class="cnt" title="${m.label}"><span style="color:${m.color};font-weight:900">${m.sym}</span><span>${rpt.white.counts[k]}/${rpt.black.counts[k]}</span></div>`;
       })
       .join("");
 
@@ -3512,30 +3537,64 @@
     $(".rev-body").innerHTML = `
       <div class="acc-grid">
         <div class="acc-card">
-          <div class="side">White Accuracy</div>
-          <div class="pct">${rpt.white.accuracy.toFixed(1)}%</div>
-          <div class="elo">Est. ${rpt.white.elo} · ${rpt.white.acpl.toFixed(0)} ACPL</div>
+          <div class="acc-ring">
+            <svg viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/>
+              <circle cx="22" cy="22" r="18" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${wDash} ${ringCirc.toFixed(1)}"/>
+            </svg>
+            <div class="acc-ring-val">${rpt.white.accuracy.toFixed(0)}%</div>
+          </div>
+          <div class="acc-meta">
+            <div class="side">White</div>
+            <div class="elo">${rpt.white.elo} Elo</div>
+            <div class="acpl">${rpt.white.acpl.toFixed(0)} ACPL</div>
+          </div>
         </div>
         <div class="acc-card">
-          <div class="side">Black Accuracy</div>
-          <div class="pct">${rpt.black.accuracy.toFixed(1)}%</div>
-          <div class="elo">Est. ${rpt.black.elo} · ${rpt.black.acpl.toFixed(0)} ACPL</div>
+          <div class="acc-ring">
+            <svg viewBox="0 0 44 44">
+              <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="4"/>
+              <circle cx="22" cy="22" r="18" fill="none" stroke="var(--accent2)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${bDash} ${ringCirc.toFixed(1)}"/>
+            </svg>
+            <div class="acc-ring-val">${rpt.black.accuracy.toFixed(0)}%</div>
+          </div>
+          <div class="acc-meta">
+            <div class="side">Black</div>
+            <div class="elo" style="color:var(--accent2)">${rpt.black.elo} Elo</div>
+            <div class="acpl">${rpt.black.acpl.toFixed(0)} ACPL</div>
+          </div>
         </div>
       </div>
       <div class="graph-wrap" title="Click graph to jump to move">
-        <svg class="graph-svg" viewBox="0 0 270 46" preserveAspectRatio="none">
-          <rect x="0" y="0" width="270" height="23" fill="#232730"/>
-          <rect x="0" y="23" width="270" height="23" fill="#13161b"/>
-          <polygon points="${polyPts}" fill="#e6e9ef" opacity="0.88"/>
-          <line x1="0" y1="23" x2="270" y2="23" stroke="#7cf29c" stroke-width="0.8" opacity="0.5"/>
+        <svg class="graph-svg" viewBox="0 0 270 54" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="exm-gfill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#f4f7fb" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#b8c4d9" stop-opacity="0.65"/>
+            </linearGradient>
+          </defs>
+          <rect x="0" y="0" width="270" height="27" fill="#1f2430"/>
+          <rect x="0" y="27" width="270" height="27" fill="#10131a"/>
+          <polygon points="${polyPts}" fill="url(#exm-gfill)"/>
+          <polyline points="${gPts.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="1.3" opacity="0.9"/>
+          <line x1="0" y1="27" x2="270" y2="27" stroke="rgba(255,255,255,.28)" stroke-width="0.7" stroke-dasharray="3 3"/>
+          <line class="graph-playhead" x1="270" y1="0" x2="270" y2="54" stroke="var(--accent)" stroke-width="1.4" opacity="0.85"/>
         </svg>
       </div>
       <div class="verdict"></div>
+      <div class="rev-nav">
+        <button class="rn-first" title="Start">⏮</button>
+        <button class="rn-prev" title="Previous move (←)">◀</button>
+        <button class="rn-next" title="Next move (→)">▶</button>
+        <button class="rn-last" title="End">⏭</button>
+        <button class="rn-key" title="Jump to next key moment (Shift+→)">⚡ Key</button>
+      </div>
       <div class="counts">${countsHtml}</div>
       <div class="rev-filter">
         <span>Moves (${listItems.length})</span>
         <div style="display:flex;gap:4px">
           ${activeReview.url ? `<a href="${activeReview.url}" target="_blank" rel="noopener" class="btn-sub" style="padding:2px 7px;font-size:10px;text-decoration:none;color:var(--accent)">Chessigma ↗</a>` : ""}
+          <button class="btn-sub rev-lichess" style="padding:2px 7px;font-size:10px" title="Open position on Lichess">Lichess ↗</button>
           <button class="btn-sub rev-copy" style="padding:2px 7px;font-size:10px">Copy PGN</button>
           <button class="btn-sub rev-flt" style="padding:2px 7px;font-size:10px">${activeReview.filterMistakes ? "Show All" : "Key Moments"}</button>
         </div>
@@ -3546,7 +3605,7 @@
             const mvNum = Math.ceil(p.ply / 2) + (p.turn === "w" ? "." : "…");
             return `<div class="rev-row${p.ply === curPly ? " cur" : ""}" data-ply="${p.ply}">
               <span style="color:#8a909a">${mvNum}</span>
-              <span style="font-weight:700">${p.san}${!p.playedBest && (p.cls === "mistake" || p.cls === "blunder") ? ` <small style="color:#7cf29c;font-weight:400">(${p.bestSan})</small>` : ""}</span>
+              <span style="font-weight:700">${p.san}${!p.playedBest && (p.cls === "mistake" || p.cls === "blunder") ? ` <small style="color:var(--accent);font-weight:500">(${p.bestSan})</small>` : ""}</span>
               <span style="color:#9aa0aa;font-variant-numeric:tabular-nums">${p.afterEvalText}</span>
               <span class="rev-sym" style="background:${p.meta.color}">${p.meta.sym}</span>
             </div>`;
@@ -3555,6 +3614,23 @@
       </div>`;
 
     renderCurrentVerdict(curPly);
+
+    $(".rn-first")?.addEventListener("click", () => jumpToReviewPly(1));
+    $(".rn-prev")?.addEventListener("click", () => jumpToReviewPly(Math.max(1, resolveCurrentReviewPly() - 1)));
+    $(".rn-next")?.addEventListener("click", () => jumpToReviewPly(Math.min(rpt.plies.length, resolveCurrentReviewPly() + 1)));
+    $(".rn-last")?.addEventListener("click", () => jumpToReviewPly(rpt.plies.length));
+    $(".rn-key")?.addEventListener("click", () => {
+      const keyClasses = new Set(["inaccuracy", "mistake", "blunder", "brilliant", "great"]);
+      const cur = resolveCurrentReviewPly();
+      const next = rpt.plies.find((p) => p.ply > cur && keyClasses.has(p.cls)) || rpt.plies.find((p) => keyClasses.has(p.cls));
+      if (next) jumpToReviewPly(next.ply);
+    });
+
+    $(".rev-lichess")?.addEventListener("click", () => {
+      const cur = resolveCurrentReviewPly();
+      const fen = rpt.plies[cur - 1]?.fenAfter || ctx?.fen || START_FEN;
+      window.open(`https://lichess.org/analysis/${encodeURIComponent(fen.replace(/ /g, "_"))}`, "_blank", "noopener");
+    });
 
     $(".rev-flt").addEventListener("click", () => {
       activeReview.filterMistakes = !activeReview.filterMistakes;

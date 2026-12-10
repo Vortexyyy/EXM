@@ -1,54 +1,54 @@
 <div align="center">
 
-<img src="docs/banner.svg" alt="EXM Banner" width="100%" />
+<img src="docs/banner.svg" alt="EXM v2.8 — Stockfish 19 Studio" width="100%" />
 
-# EXM v2.8 — Stockfish 19 Studio
+<br />
 
-**Premium chess overlay, Auto Brain humanized auto-play, premoves, opening traps, session stats & ad-free local game review for `chess.com` and `lichess.org`.**
+[![Version](https://img.shields.io/badge/Version-2.8.0-00f59b?style=for-the-badge&logo=googlechrome&logoColor=0b0e13)](manifest.json)
+[![Engine](https://img.shields.io/badge/Engine-Stockfish%2019%20NNUE-00d4ff?style=for-the-badge)](engine/)
+[![Platforms](https://img.shields.io/badge/Platforms-Chess.com%20%7C%20Lichess.org-f5c451?style=for-the-badge)](content.js)
+[![Manifest](https://img.shields.io/badge/Manifest-V3%20Zero--Build-c47aff?style=for-the-badge)](manifest.json)
 
-![Manifest V3](https://img.shields.io/badge/Manifest-V3-00f59b?style=flat-square&logo=googlechrome&logoColor=111)
-![Stockfish 19](https://img.shields.io/badge/Engine-Stockfish%2019%20NNUE-00d4ff?style=flat-square)
-![Platforms](https://img.shields.io/badge/Platforms-Chess.com%20%7C%20Lichess.org-f5c451?style=flat-square)
-![Version](https://img.shields.io/badge/Version-2.8.0-c47aff?style=flat-square)
+**A studio-grade Stockfish 19 chess overlay, Auto Brain humanizer, premove engine, opening trap book, and ad-free local Game Review for `chess.com` and `lichess.org`.**
 
 </div>
 
 ---
 
-## Highlights
+## Why EXM?
 
-| Feature | Description |
+| Module | What it does |
 | :--- | :--- |
-| **Auto Brain (Smart Limiter)** | Dynamically budgets think-time per move from your live clock and board phase (`book`, `snap`, `cruise`, `deep think`, `clutch`, `time-save`, `panic`) and locks `#1` on critical/defensive positions so it never throws a game. |
-| **Human-Like Auto-Play** | Curved Bezier mouse movement with ease-in-out velocity, natural hover pauses, organic bell-curved timing, mixed drag-and-drop (~65%) and click-move-click (~35%), per-square landing jitter, and **Smart Manual Takeover** (clicking the board immediately cancels any queued move). |
-| **Auto-Premove & Auto-Queue** | Queues Stockfish's expected reply (`pv[1]`) on the opponent's turn, and optionally clicks **New Game / Rematch** after a game finishes. |
-| **Opening Trap Mode + Custom PGN** | Built-in repertoires (**Vienna Gambit**, **Evans Gambit**, **Fried Liver**, **London System**, **Stafford Gambit**, **Englund Gambit**) plus a **Custom PGN** importer for your own lines. |
-| **Native Chess.com & Lichess Support** | Full board reading, flipped orientation detection, live eval bar, opponent threat arrow, tactical motif badges (`MATE`, `FORK`, `FREE PIECE`, `SAC`, `PROMO`, `CHECK`), and promotion handling on both sites. |
-| **Ad-Free Local Game Review** | Instant Stockfish 19 game review directly inside the floating panel with accuracy %, estimated Elo, interactive eval graph, keyboard navigation (`←`/`→`, `Shift+←`/`→`), key moments filter, and annotated PGN export. |
-| **Studio Glass UI & 5 Themes** | Closed Shadow DOM overlay with **Obsidian Neon**, **Midnight Gold**, **Cyber Violet**, **Blood Moon**, and **Chess.com Stealth** themes + live **W / L / D** session stats footer. |
+| **⚡ Stockfish 19 NNUE Engine** | Local WebAssembly worker with `readyok` gating, crash auto-recovery, configurable Hash (`64–512 MB`), `ucinewgame` resets, `UCI_Chess960`, `position startpos moves` (real 3-fold repetition & 50-move awareness), and optional Syzygy 7-piece tablebase lookups. |
+| **📊 Studio Game Review** | Instant, ad-free local review right inside the floating HUD: **SVG accuracy rings**, estimated Elo & ACPL, gradient eval graph with live playhead, coach verdict cards, transport controls (`⏮ ◀ ▶ ⏭ ⚡ Key`), keyboard stepping (`←`/`→`, `Shift+←`/`→`), one-click **Lichess Analysis ↗**, and annotated PGN export. |
+| **🧠 Auto Brain & Time Fix** | Dynamically budgets think-time from your live clock and board phase (`book`, `snap`, `cruise`, `deep think`, `clutch`, `time-save`, `panic`), locks `#1` on critical positions, and uses right-skewed log-normal timing. |
+| **🖱️ Human-Like Execution** | Cubic Bezier mouse arcs with micro-jitter & occasional overshoot, Fitts's Law distance-scaled speed, passive real-cursor tracking, per-game drag/click bias, instant mid-drag abort on manual takeover, and a **Safe Assist Mode** toggle that blocks all synthetic clicks. |
+| **🎯 Premoves & Opening Traps** | Queues expected replies (`pv[1]`) on the opponent's turn, includes built-in repertoires (**Vienna**, **Evans**, **Fried Liver**, **London**, **Stafford**, **Englund**) plus a live-validated **Custom PGN** importer. |
+| **🎨 Closed Shadow DOM UI** | 5 studio themes (**Obsidian Neon**, **Midnight Gold**, **Cyber Violet**, **Blood Moon**, **Chess.com Stealth**), live W/L/D session strip, tapered SVG arrows, and instant in-place preset switching. |
 
 ---
 
 ## Hotkeys
 
 | Shortcut | Action |
-| :--- | :--- |
-| `Alt + H` | **Boss Key** — instantly hides panel, arrows, eval bar & pauses Auto-Play |
+| :---: | :--- |
+| `Alt + H` | **Boss Key** — hides panel, arrows, eval bar & pauses Auto-Play |
 | `Alt + A` | Toggle **Auto-Play** on/off |
 | `Alt + X` | Show / hide the floating EXM panel |
 | `Alt` / `V` | Hold to peek (when *Hold to peek* is enabled) |
-| `Esc` | Cancel any queued Auto-Play / Premove immediately |
+| `Esc` | Cancel any queued or in-flight Auto-Play / Premove immediately |
+| `←` / `→` | Step through moves in **Game Review** (`Shift + ←/→` jumps to Key Moments) |
 
 ---
 
-## Installation
+## Quick Start (Zero Build)
 
-1. Clone or download this repository:
+1. Clone the repository:
    ```bash
    git clone https://github.com/Vortexyyy/EXM.git
    ```
-2. Open Chrome / Brave / Edge and navigate to `chrome://extensions`.
-3. Enable **Developer mode** (top-right toggle).
+2. Open Chrome / Brave / Edge and go to `chrome://extensions`.
+3. Enable **Developer mode** (top-right).
 4. Click **Load unpacked** and select the `EXM` folder.
 5. Open [chess.com](https://www.chess.com) or [lichess.org](https://lichess.org) — EXM attaches automatically.
 
@@ -56,8 +56,19 @@
 
 ## Architecture
 
-- `manifest.json` — Manifest V3 extension config targeting `chess.com` and `lichess.org`.
-- `offscreen.html` / `offscreen.js` — Hosts the local Stockfish 19 NNUE WebAssembly worker (`engine/`) with `readyok` gating, crash auto-recovery, configurable Hash, `ucinewgame`, `UCI_Chess960`, and `position startpos moves` support.
-- `background.js` — Service worker managing the offscreen engine lifecycle and tab message routing.
-- `content.js` — Closed Shadow DOM Studio UI, board readers (Chess.com + Lichess), Auto Brain limiter, curved-path Auto-Play & Premoves, Opening Trap book, Session Stats, and Game Review renderer.
-- `popup.html` / `popup.js` — 3-tab control center (`OVERLAY`, `AUTO-PLAY`, `ENGINE`) synced via `chrome.storage.local`.
+```text
+EXM/
+├── manifest.json       # MV3 extension config (optional host permissions for Chessigma/Tablebase)
+├── background.js       # Service worker: offscreen lifecycle, tab isolation, tablebase & export
+├── offscreen.js        # Stockfish 19 NNUE host: MultiPV, Hash, readyok, crash recovery, review batching
+├── content.js          # Closed Shadow DOM HUD, board readers, Auto Brain, human mouse, Game Review
+├── popup.html / .js    # 3-tab control center (OVERLAY / AUTO-PLAY / ENGINE) + validated JSON backup
+├── engine/             # Local Stockfish 19 NNUE WebAssembly binaries
+├── docs/banner.svg     # Studio vector banner
+└── tests/core.test.mjs # Node unit tests for chess core, PGN parser, opening book & review math
+```
+
+Run the pure chess & review unit tests with Node 18+:
+```bash
+node --test tests/core.test.mjs
+```
