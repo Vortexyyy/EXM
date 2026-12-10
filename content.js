@@ -2103,21 +2103,6 @@
   });
 
   window.addEventListener("keyup", (e) => {
-    // Spacebar to execute Stockfish's top move on demand (Move-Confirm mode)
-    if (S.spaceToPlay && e.code === "Space" && !e.altKey && !e.ctrlKey && !e.metaKey && tag !== "input" && tag !== "textarea" && activeTab === "live" && lastLines?.length && ctx && !bossHidden) {
-      const mine = ctx.flipped ? "b" : "w";
-      if (ctx.turn === mine) {
-        const sel = getActiveMoveSelection(lastLines);
-        const uci = (lastLines[sel.idx] || lastLines[0])?.pv?.[0];
-        if (uci) {
-          e.preventDefault();
-          cancelAutoPlay();
-          autoPlayedPlacement = ctx.fen.split(" ")[0];
-          executeUciMove(uci);
-          return;
-        }
-      }
-    }
     if (!S.holdToPeek) return;
     if (e.key === "Alt" || e.key.toLowerCase() === "v") {
       if (peeking) {
@@ -2360,7 +2345,7 @@
   }
 
   function dispatchPointer(type, x, y, buttons = 0) {
-    const target = document.elementFromPoint(x, y) || board;
+    const target = board?.shadowRoot?.elementFromPoint?.(x, y) || document.elementFromPoint(x, y) || board;
     if (!target) return;
     const base = {
       bubbles: true,
