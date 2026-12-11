@@ -308,7 +308,7 @@
       </div>
       <div class="master-wrap">
         <button id="popoutBtn" title="Open in separate window (hidden when sharing only the game tab)" style="all:unset;cursor:pointer;font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:var(--card);border:1px solid var(--border);color:var(--text)">Pop-out</button>
-        <span class="ver-pill">v3.0</span>
+        <span class="ver-pill">v3.1</span>
         <input type="checkbox" id="enabled" title="Master Enable" />
       </div>
     </header>
@@ -404,6 +404,33 @@
           <label class="row">
             <div class="row-info"><span>Show floating panel</span></div>
             <input type="checkbox" id="panelVisible" />
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>Assist Display Mode</span>
+              <small>Piece-Only &amp; Cloud break engine-pattern detection</small>
+            </div>
+            <select id="assistMode">
+              <option value="full">Full Ranked Arrows</option>
+              <option value="cloud">Candidate Cloud (Unranked)</option>
+              <option value="piece">Piece-Only Ring Hint</option>
+              <option value="threat">Opponent Threat Only</option>
+              <option value="eval">Eval Bar + Ping Only</option>
+            </select>
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>Delayed Arrow Reveal</span>
+              <small>Waits 1.4s before showing arrows (no insta-moves)</small>
+            </div>
+            <input type="checkbox" id="delayedArrows" />
+          </label>
+          <label class="row">
+            <div class="row-info">
+              <span>Zero-Engine in Opening</span>
+              <small>Hides arrows for first 6 plies (100% human opening)</small>
+            </div>
+            <input type="checkbox" id="skipOpeningMoves" />
           </label>
           <label class="row">
             <div class="row-info"><span>Board move arrows</span></div>
@@ -627,6 +654,7 @@
           <div style="display:flex;gap:8px">
             <button id="exportCfgBtn" style="all:unset;cursor:pointer;flex:1;text-align:center;padding:7px;border-radius:7px;background:var(--bg);border:1px solid var(--border-strong);font-size:11.5px;font-weight:700">Export JSON</button>
             <button id="importCfgBtn" style="all:unset;cursor:pointer;flex:1;text-align:center;padding:7px;border-radius:7px;background:var(--bg);border:1px solid var(--border-strong);font-size:11.5px;font-weight:700">Import JSON</button>
+            <button id="resetCfgBtn" style="all:unset;cursor:pointer;padding:7px 10px;border-radius:7px;background:var(--bg);border:1px solid var(--border-strong);color:var(--danger);font-size:11.5px;font-weight:700">Reset</button>
           </div>
           <small class="slider-note" id="cfgStatus" style="margin-top:6px"></small>
           <input type="file" id="importCfgFile" accept=".json,application/json" style="display:none" />

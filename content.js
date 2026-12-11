@@ -1112,6 +1112,10 @@
     tiltBrake: true,
     colorblind: false,
     smartResign: false,
+    assistMode: "full",
+    delayedArrows: false,
+    skipOpeningMoves: false,
+    tacticPing: true,
     limitElo: false,
     targetElo: 1800,
     autoPlay: false,
@@ -2077,16 +2081,19 @@
         }
       }
     }
-    // Spacebar to execute Stockfish's top move on demand (works in live games, bots, puzzles & analysis)
+    // Spacebar to execute Stockfish's top move on demand (Move-Confirm mode)
     if (S.spaceToPlay && e.code === "Space" && !e.altKey && !e.ctrlKey && !e.metaKey && tag !== "input" && tag !== "textarea" && activeTab === "live" && lastLines?.length && ctx && !bossHidden) {
-      const sel = getActiveMoveSelection(lastLines);
-      const uci = (lastLines[sel.idx] || lastLines[0])?.pv?.[0];
-      if (uci) {
-        e.preventDefault();
-        cancelAutoPlay();
-        autoPlayedPlacement = ctx.fen.split(" ")[0];
-        executeUciMove(uci);
-        return;
+      const mine = ctx.flipped ? "b" : "w";
+      if (ctx.turn === mine) {
+        const sel = getActiveMoveSelection(lastLines);
+        const uci = (lastLines[sel.idx] || lastLines[0])?.pv?.[0];
+        if (uci) {
+          e.preventDefault();
+          cancelAutoPlay();
+          autoPlayedPlacement = ctx.fen.split(" ")[0];
+          executeUciMove(uci);
+          return;
+        }
       }
     }
     if (!S.holdToPeek) return;
@@ -2100,6 +2107,21 @@
   });
 
   window.addEventListener("keyup", (e) => {
+    // Spacebar to execute Stockfish's top move on demand (Move-Confirm mode)
+    if (S.spaceToPlay && e.code === "Space" && !e.altKey && !e.ctrlKey && !e.metaKey && tag !== "input" && tag !== "textarea" && activeTab === "live" && lastLines?.length && ctx && !bossHidden) {
+      const mine = ctx.flipped ? "b" : "w";
+      if (ctx.turn === mine) {
+        const sel = getActiveMoveSelection(lastLines);
+        const uci = (lastLines[sel.idx] || lastLines[0])?.pv?.[0];
+        if (uci) {
+          e.preventDefault();
+          cancelAutoPlay();
+          autoPlayedPlacement = ctx.fen.split(" ")[0];
+          executeUciMove(uci);
+          return;
+        }
+      }
+    }
     if (!S.holdToPeek) return;
     if (e.key === "Alt" || e.key.toLowerCase() === "v") {
       if (peeking) {
@@ -2342,7 +2364,7 @@
   }
 
   function dispatchPointer(type, x, y, buttons = 0) {
-    const target = board?.shadowRoot?.elementFromPoint?.(x, y) || document.elementFromPoint(x, y) || board;
+    const target = document.elementFromPoint(x, y) || board;
     if (!target) return;
     const base = {
       bubbles: true,
@@ -2511,8 +2533,7 @@
       return true;
     }
 
-    // Primary: smooth drag-and-drop (works in both Drag and Click-or-Drag modes on Chess.com & Lichess)
-    // Fallback (900ms): if board didn't change, automatically fires clean click-move-click
+    // Fitts's Law distance-scaled mouse speed + click-move-click (or occasional drag on Lichess)
     const startPt = lastCursorPt || {
       x: p1.x + (Math.random() - 0.5) * 90,
       y: p1.y + (Math.random() - 0.5) * 90,
@@ -2521,7 +2542,7 @@
     const moveDist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
     const approachMs = Math.round(50 + Math.log2(approachDist + 16) * 12 + humanRand() * 45);
     const moveMs = Math.round(65 + Math.log2(moveDist + 16) * 16 + humanRand() * 60);
-    const useDrag = true;
+    const useDrag = IS_LICHESS && Math.random() < gameDragBias;
 
     animateHumanPath(startPt, p1, approachMs, false, () => {
       const hoverPause = 24 + Math.floor(Math.random() * 52);
@@ -2964,8 +2985,26 @@
   const GLOW_DEF = `<filter id="exm-glow" x="-30%" y="-30%" width="160%" height="160%">
     <feDropShadow dx="0" dy="1" stdDeviation="3.5" flood-color="#000" flood-opacity="0.55"/></filter>`;
 
+  let delayedArrowTimer = null;
+
   function drawLiveArrows(lines) {
+    clearTimeout(delayedArrowTimer);
     if (!S.arrows || !S.enabled || !board || !ctx || (S.holdToPeek && !peeking)) return clearArrows();
+    if (S.skipOpeningMoves && liveHistory.length < 6) return clearArrows();
+    if (S.assistMode === "eval") return clearArrows();
+
+    // Delayed Arrow Reveal: wait 1.4s after opponent moves so you don't insta-play tactics
+    if (S.delayedArrows && hoveredLineIdx == null) {
+      const elapsed = Date.now() - turnStartedAt;
+      if (elapsed < 1400) {
+        clearArrows();
+        delayedArrowTimer = setTimeout(() => {
+          if (lastLines && activeTab === "live") drawLiveArrows(lastLines);
+        }, 1450 - elapsed);
+        return;
+      }
+    }
+
     const t = curTheme();
     const cols = [t.accent, t.accent2, t.third];
 
@@ -3021,6 +3060,34 @@
         const [tx, ty] = center(oppReply.slice(2, 4), ctx.flipped);
         body += `<rect x="${tx - 46}" y="${ty - 46}" width="92" height="92" rx="10" fill="${t.threat}" fill-opacity="0.14" stroke="${t.threat}" stroke-width="2.5" stroke-dasharray="10 6" opacity="0.85"/>`;
       }
+    }
+
+    if (S.assistMode === "threat") {
+      ov.innerHTML = `<defs>${defs}</defs><g filter="url(#exm-glow)">${body}</g>`;
+      syncOverlayRect();
+      return;
+    }
+
+    if (S.assistMode === "piece") {
+      const uci = lines[sel.idx]?.pv?.[0] || lines[0]?.pv?.[0];
+      if (uci && uci.length >= 2) {
+        const [sx, sy] = center(uci.slice(0, 2), ctx.flipped);
+        body += `<circle cx="${sx}" cy="${sy}" r="38" fill="${t.accent}" fill-opacity="0.14" stroke="${t.accent}" stroke-width="4" stroke-dasharray="10 6"/>`;
+      }
+      ov.innerHTML = `<defs>${defs}</defs><g filter="url(#exm-glow)">${body}</g>`;
+      syncOverlayRect();
+      return;
+    }
+
+    if (S.assistMode === "cloud") {
+      lines.slice(0, 3).forEach((l, i) => {
+        const a = buildArrow(`m-c${i}`, l.pv[0], t.accent2, 13, 0.58, 3.6, ctx.flipped, false);
+        defs += a.def;
+        body += a.body;
+      });
+      ov.innerHTML = `<defs>${defs}</defs><g filter="url(#exm-glow)">${body}</g>`;
+      syncOverlayRect();
+      return;
     }
 
     lines.slice(0, 3).reverse().forEach((l, ri) => {
@@ -3180,6 +3247,11 @@
   function scan() {
     try {
       if (!S.enabled || !board) return;
+      if (/\/(variants|4-player-chess|bughouse|atomic|crazyhouse)/i.test(location.pathname)) {
+        clearArrows();
+        setStatus("variant paused", "");
+        return;
+      }
       const grid = readGrid(board);
     if (!grid) return;
     const flipped = isBoardFlipped(board);
@@ -3390,6 +3462,7 @@
                 al.textContent = `⚡ Opponent blundered (+${(swingForMe / 100).toFixed(2)} swing) — look for the punish`;
                 al.classList.add("show");
                 flashThreat();
+                if (S.tacticPing) playMoveSound("check");
               }
             }
             prevWhiteEval = { placement, cpW: curCpW };
@@ -3710,6 +3783,19 @@
         turningPly = rpt.plies[i - 1];
       }
     }
+    // Post-Game Human-Likeness Score (flags overly high top-1 engine match % or flat 95%+ accuracy)
+    const mySideRev = ctx?.flipped ? "b" : "w";
+    const myPlies = rpt.plies.filter((p) => p.turn === mySideRev);
+    const top1Rate = myPlies.length ? myPlies.filter((p) => p.playedBest).length / myPlies.length : 0;
+    const myAcc = mySideRev === "w" ? rpt.white.accuracy : rpt.black.accuracy;
+    let humanScore = 100;
+    if (myAcc > 92) humanScore -= (myAcc - 92) * 4.5;
+    if (top1Rate > 0.65) humanScore -= (top1Rate - 0.65) * 90;
+    if (S.autoPlay && !S.safeAssistMode) humanScore -= 18;
+    humanScore = Math.max(15, Math.min(99, Math.round(humanScore)));
+    const humanColor = humanScore >= 80 ? "var(--accent)" : humanScore >= 60 ? "var(--third)" : "var(--threat)";
+    const humanLabel = humanScore >= 80 ? "Human-Like" : humanScore >= 60 ? "Watchful" : "High Risk";
+
     const listItems = rpt.plies.filter((p) =>
       activeReview.filterMistakes
         ? ["inaccuracy", "mistake", "blunder", "brilliant", "great"].includes(p.cls)
@@ -3746,6 +3832,10 @@
             <div class="acpl">${rpt.black.acpl.toFixed(0)} ACPL</div>
           </div>
         </div>
+      </div>
+      <div class="cnt" style="margin-bottom:7px;border-color:color-mix(in srgb,${humanColor} 45%,transparent)">
+        <span>🛡️ Human-Likeness: <b style="color:${humanColor}">${humanScore}% (${humanLabel})</b></span>
+        <span style="color:var(--muted)">Top-1 ${(top1Rate * 100).toFixed(0)}%</span>
       </div>
       <div class="graph-wrap" title="Click graph to jump to move">
         <svg class="graph-svg" viewBox="0 0 270 54" preserveAspectRatio="none">

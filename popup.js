@@ -36,6 +36,9 @@ const DEFAULTS = {
   spaceToPlay: true,
   autoMatchElo: true,
   myElo: 1800,
+  assistMode: "full",
+  delayedArrows: false,
+  skipOpeningMoves: false,
   hashMb: 128,
   tablebase: true,
   safeAssistMode: false,
@@ -160,6 +163,8 @@ const toggles = [
   "showTelemetry",
   "spaceToPlay",
   "autoMatchElo",
+  "delayedArrows",
+  "skipOpeningMoves",
   "tablebase",
   "safeAssistMode",
 ];
@@ -303,6 +308,12 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
   const styleSel = document.getElementById("style");
   styleSel.value = s.style || "balanced";
   styleSel.addEventListener("change", () => chrome.storage.local.set({ style: styleSel.value }));
+
+  const assistSel = document.getElementById("assistMode");
+  if (assistSel) {
+    assistSel.value = s.assistMode || "full";
+    assistSel.addEventListener("change", () => chrome.storage.local.set({ assistMode: assistSel.value }));
+  }
 
   const trapSel = document.getElementById("openingTrap");
   const customWrap = document.getElementById("customTrapWrap");
@@ -507,6 +518,13 @@ chrome.storage.local.get(DEFAULTS).then((s) => {
     a.click();
     URL.revokeObjectURL(url);
     showCfgStatus("Config exported ✓");
+  });
+
+  document.getElementById("resetCfgBtn")?.addEventListener("click", async () => {
+    await chrome.storage.local.set(DEFAULTS);
+    hydrateControls(DEFAULTS);
+    if (assistSel) assistSel.value = DEFAULTS.assistMode;
+    showCfgStatus("Reset to defaults ✓");
   });
 
   const importInput = document.getElementById("importCfgFile");
